@@ -1,20 +1,11 @@
-"""
-FastAPI application for the Movie Revenue Prediction MLOps Pipeline.
+"""FastAPI interface for movie revenue inference."""
 
-Run locally:
+import logging
+from datetime import date
 
-    uvicorn app.main:app --reload
-
-Open:
-
-    http://127.0.0.1:8000/docs
-"""
-
-from __future__ import annotations
-
-from typing import Any
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from src.config import (
@@ -23,46 +14,27 @@ from src.config import (
     MODEL_PATH,
     PREPROCESSING_PATH,
 )
-from src.predict import predict_movie_revenue
+from src.predict import Prediction, predict_movie_revenue
 
-
+LOGGER = logging.getLogger(__name__)
 app = FastAPI(
     title="Movie Revenue Prediction API",
-    description=(
-        "A FastAPI service that predicts whether a movie is likely to achieve "
-        "high revenue based on structured TMDB-style metadata."
-    ),
+    description="Predict high or low revenue from structured TMDB-style metadata.",
     version="1.0.0",
 )
 
 
 class MovieInput(BaseModel):
-    budget: float = Field(..., ge=0, example=50000000)
-    runtime: float = Field(..., gt=0, example=120)
-    release_date: str = Field(..., example="2026-07-10")
-    adult: bool = Field(False, example=False)
-    original_language: str = Field("en", example="en")
-
-    genres: list[str] = Field(
-        default_factory=list,
-        example=["action", "adventure", "science fiction"],
-    )
-    production_companies: list[str] = Field(
-        default_factory=list,
-        example=["warner bros. pictures"],
-    )
-    spoken_languages: list[str] = Field(
-        default_factory=list,
-        example=["english"],
-    )
-    keywords: list[str] = Field(
-        default_factory=list,
-        example=["superhero", "based on comic"],
-    )
-    production_countries: list[str] = Field(
-        default_factory=list,
-        example=["united states of america"],
-    )
+    budget: float = Field(ge=0, allow_inf_nan=False, examples=[50_000_000])
+    runtime: float = Field(gt=0, allow_inf_nan=False, examples=[120])
+    release_date: date = Field(examples=["2026-07-10"])
+    adult: bool = False
+    original_language: str = "en"
+    genres: list[str] = Field(default_factory=list, examples=[["action", "adventure"]])
+    production_companies: list[str] = Field(default_factory=list)
+    spoken_languages: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    production_countries: list[str] = Field(default_factory=list)
 
 
 class PredictionOutput(BaseModel):
@@ -74,47 +46,54 @@ class PredictionOutput(BaseModel):
     feature_count: int
 
 
+class HealthOutput(BaseModel):
+    status: str
+    artifacts: dict[str, bool]
+    message: str
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(
+    _request: Request, error: RequestValidationError
+) -> JSONResponse:
+    # Preserve the field errors without echoing user input or non-finite numbers.
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [
+                {"loc": item["loc"], "msg": item["msg"], "type": item["type"]}
+                for item in error.errors()
+            ]
+        },
+    )
+
+
 @app.get("/health")
-def health() -> dict[str, Any]:
-    """
-    Health check endpoint.
-    """
+def health() -> HealthOutput:
     artifacts = {
-        "model": MODEL_PATH.exists(),
-        "preprocessing": PREPROCESSING_PATH.exists(),
-        "feature_columns": FEATURE_COLUMNS_PATH.exists(),
-        "metadata": METADATA_PATH.exists(),
+        "model": MODEL_PATH.is_file(),
+        "preprocessing": PREPROCESSING_PATH.is_file(),
+        "feature_columns": FEATURE_COLUMNS_PATH.is_file(),
+        "metadata": METADATA_PATH.is_file(),
     }
-
-    is_ready = all(artifacts.values())
-
-    return {
-        "status": "healthy" if is_ready else "missing_artifacts",
-        "artifacts": artifacts,
-        "message": (
-            "API is ready for prediction."
-            if is_ready
-            else "Some model artifacts are missing. Run: python -m src.train"
-        ),
-    }
+    ready = artifacts["model"] and artifacts["preprocessing"]
+    return HealthOutput(
+        status="healthy" if ready else "missing_artifacts",
+        artifacts=artifacts,
+        message="API is ready for prediction."
+        if ready
+        else "Model artifacts are unavailable.",
+    )
 
 
 @app.post("/predict", response_model=PredictionOutput)
-def predict(movie: MovieInput) -> dict[str, Any]:
-    """
-    Predict whether a movie is likely to achieve high revenue.
-    """
+def predict(movie: MovieInput) -> Prediction:
     try:
-        return predict_movie_revenue(movie.model_dump())
-
+        return predict_movie_revenue(movie.model_dump(mode="json"))
     except FileNotFoundError as error:
         raise HTTPException(
-            status_code=503,
-            detail=str(error),
+            status_code=503, detail="Model artifacts are unavailable."
         ) from error
-
     except Exception as error:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Prediction failed: {error}",
-        ) from error
+        LOGGER.exception("Prediction failed")
+        raise HTTPException(status_code=500, detail="Prediction failed.") from error

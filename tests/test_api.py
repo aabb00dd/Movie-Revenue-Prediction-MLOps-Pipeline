@@ -2,56 +2,49 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from src.config import FEATURE_COLUMNS_PATH, MODEL_PATH, PREPROCESSING_PATH
-
+from tests.model_fixture import PAYLOAD
 
 client = TestClient(app)
 
 
-def artifacts_exist() -> bool:
-    return (
-        MODEL_PATH.exists()
-        and PREPROCESSING_PATH.exists()
-        and FEATURE_COLUMNS_PATH.exists()
+def test_missing_artifacts_return_safe_response(artifact_path):
+    assert client.get("/health").json()["status"] == "missing_artifacts"
+    response = client.post("/predict", json=PAYLOAD)
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Model artifacts are unavailable."}
+
+
+def test_predict_loads_real_artifacts(trained_artifacts):
+    assert client.get("/health").json()["status"] == "healthy"
+    response = client.post("/predict", json=PAYLOAD)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["prediction"] == "high_revenue"
+    assert data["prediction_class"] == 1
+    assert 0.5 <= data["high_revenue_probability"] <= 1
+    assert data["feature_count"] == trained_artifacts[2].shape[1]
+    assert data["target_definition"] == "test fixture"
+
+
+@pytest.mark.parametrize(
+    "changes", [{"runtime": 0}, {"budget": -1}, {"release_date": "2026-02-30"}]
+)
+def test_bad_input(changes):
+    assert client.post("/predict", json={**PAYLOAD, **changes}).status_code == 422
+
+
+def test_non_finite_input_does_not_break_validation():
+    response = client.post(
+        "/predict",
+        content='{"budget":1e309,"runtime":90,"release_date":"2026-01-01"}',
+        headers={"content-type": "application/json"},
     )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "budget"]
 
 
-def test_health_endpoint_works():
-    response = client.get("/health")
-
-    assert response.status_code == 200
-
-    data = response.json()
-
-    assert "status" in data
-    assert "artifacts" in data
-
-
-def test_predict_endpoint_returns_prediction():
-    if not artifacts_exist():
-        pytest.skip("Model artifacts missing. Run: python -m src.train")
-
-    payload = {
-        "budget": 50000000,
-        "runtime": 120,
-        "release_date": "2026-07-10",
-        "adult": False,
-        "original_language": "en",
-        "genres": ["action", "adventure", "science fiction"],
-        "production_companies": ["warner bros. pictures"],
-        "spoken_languages": ["english"],
-        "keywords": ["superhero", "based on comic"],
-        "production_countries": ["united states of america"],
-    }
-
-    response = client.post("/predict", json=payload)
-
-    assert response.status_code == 200
-
-    data = response.json()
-
-    assert data["prediction"] in ["high_revenue", "low_revenue"]
-    assert data["prediction_class"] in [0, 1]
-    assert 0.0 <= data["high_revenue_probability"] <= 1.0
-    assert data["model"] == "XGBoost"
-    assert data["feature_count"] > 0
+def test_corrupt_artifacts_do_not_expose_exception(artifact_path):
+    (artifact_path / "revenue_model.joblib").write_bytes(b"invalid model")
+    response = client.post("/predict", json=PAYLOAD)
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Prediction failed."}
