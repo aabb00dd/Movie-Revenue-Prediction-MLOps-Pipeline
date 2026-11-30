@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+**/__pycache__
+.*_cache
+.coverage
+data
+images
+models
+mlartifacts
+mlruns
+*.db
+*.pdf

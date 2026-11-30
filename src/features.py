@@ -27,8 +27,9 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
+from src.config import DATA_PATH, MODELS_DIR
 
-DEFAULT_ARTIFACTS_DIR = Path("models")
+DEFAULT_ARTIFACTS_DIR = MODELS_DIR
 
 FEATURE_COLUMNS_FILE = "feature_columns.json"
 TOP_COMPANIES_FILE = "top_100_companies.json"
@@ -198,16 +199,17 @@ def add_multi_hot_features(
             genre_drama = 1
             genre_crime = 1
     """
+    if not categories:
+        return features
+
+    parsed = (
+        source_df[source_column].map(lambda cell: set(parse_multi_value_cell(cell)))
+        if source_column in source_df
+        else pd.Series([frozenset()] * len(source_df), index=source_df.index)
+    )
     for category in categories:
         feature_name = f"{prefix}_{slugify(category)}"
-
-        if source_column not in source_df.columns:
-            features[feature_name] = 0
-            continue
-
-        features[feature_name] = source_df[source_column].apply(
-            lambda cell: int(category in parse_multi_value_cell(cell))
-        )
+        features[feature_name] = parsed.map(lambda values: int(category in values))
 
     return features
 
@@ -283,15 +285,20 @@ def create_base_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
         if column not in df.columns:
             df[column] = 0
 
-        df[column] = df[column].astype(str).str.lower().map(
-            {
-                "true": 1,
-                "1": 1,
-                "yes": 1,
-                "false": 0,
-                "0": 0,
-                "no": 0,
-            }
+        df[column] = (
+            df[column]
+            .astype(str)
+            .str.lower()
+            .map(
+                {
+                    "true": 1,
+                    "1": 1,
+                    "yes": 1,
+                    "false": 0,
+                    "0": 0,
+                    "no": 0,
+                }
+            )
         )
 
         df[column] = df[column].fillna(0).astype(int)
@@ -327,8 +334,6 @@ def fit_transform_features(
         Feature dataframe ready for model training.
     """
     artifacts_dir = Path(artifacts_dir)
-    artifacts_dir.mkdir(parents=True, exist_ok=True)
-
     base_df = create_base_feature_frame(df)
 
     # Store medians for API-time missing value handling.
@@ -366,12 +371,13 @@ def fit_transform_features(
     genres = get_all_values(base_df, "genres")
     top_100_companies = get_top_values(base_df, "production_companies", top_n=100)
     top_100_keywords = get_top_values(base_df, "keywords", top_n=100)
-    original_languages = sorted(
-        {
-            normalize_text(value)
-            for value in base_df["original_language"].dropna()
-        }
-    ) if "original_language" in base_df.columns else []
+    original_languages = (
+        sorted(
+            {normalize_text(value) for value in base_df["original_language"].dropna()}
+        )
+        if "original_language" in base_df.columns
+        else []
+    )
 
     spoken_languages = get_top_values(base_df, "spoken_languages", top_n=50)
     production_countries = get_top_values(base_df, "production_countries", top_n=50)
@@ -483,7 +489,9 @@ def transform_features(
 
     base_df = create_base_feature_frame(df)
 
-    for column in artifacts["numeric_standard_columns"] + artifacts["numeric_minmax_columns"]:
+    for column in (
+        artifacts["numeric_standard_columns"] + artifacts["numeric_minmax_columns"]
+    ):
         if column not in base_df.columns:
             base_df[column] = artifacts["numeric_medians"][column]
 
@@ -625,9 +633,7 @@ def load_feature_artifacts(
 if __name__ == "__main__":
     from src.data import load_and_clean_data
 
-    data_path = Path("data/raw/TMDB_movie_dataset_v11.csv")
-
-    df = load_and_clean_data(data_path)
+    df = load_and_clean_data(DATA_PATH)
     X = fit_transform_features(df, artifacts_dir=DEFAULT_ARTIFACTS_DIR)
 
     print("Feature matrix shape:", X.shape)
