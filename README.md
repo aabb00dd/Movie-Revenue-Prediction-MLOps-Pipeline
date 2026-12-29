@@ -8,6 +8,8 @@ The XGBoost candidate reached **0.954 ROC-AUC**, **0.816 F1**, **0.820 precision
 
 A retrained candidate reached **0.921 ROC-AUC** and **0.698 F1** on 782 later releases, versus **0.871** and **0.600** for the incumbent on the same labels. It passed the quality gates, and version 1 remained champion. In the successful kind run, three replicas served **339.4 requests/sec**, up from **171.8 requests/sec** with one replica under the same fixture workload. [Retraining comparison](docs/model-evaluation.md#evaluate-a-candidate-on-later-labels) · [Kubernetes measurements](docs/kubernetes.md#experiments)
 
+The project owner reports a successful live AWS deployment. [AWS deployment record](docs/aws.md#deployment-record)
+
 | Stage | Stack | Purpose |
 |---|---|---|
 | Train and evaluate | Python, Pydantic, pandas, XGBoost, scikit-learn | Chronological holdout, training-only fitted state and quality checks |

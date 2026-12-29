@@ -11,6 +11,7 @@
 | Kubernetes | The completed kind run measured fixed-replica loads, replaced a pod in 6.44 seconds and scaled from one to four replicas. It deployed `fixture-2`, rejected an invalid version and restored `fixture-2` in 13.03 seconds. Both Helm releases and the entire disposable cluster were removed. | [Completed run](https://github.com/aabb00dd/Movie-Revenue-Prediction-MLOps-Pipeline/actions/runs/52528392981) · [Results and resource samples](evidence/kind-final.json) · [Cleanup log](evidence/kind-cleanup-log.txt) |
 | Observability | The rendered rule tests exercised all five alert types. Four Grafana dashboards were provisioned and live metric queries returned data. Alertmanager received the drift and replica-availability alerts. | [Alert rule tests](../deploy/monitoring/alert-rules.test.yml) · [Hosted monitoring evidence](evidence/kind-final.json) |
 | AWS IaC | `terraform fmt`, provider initialization, `validate`, three mock-provider plans and the S3 Helm profile passed. An AWS-backed plan stopped at missing credentials. No AWS resources were created. | [Terraform tests](../infra/aws/tests/topology.tftest.hcl) · [AWS guide](aws.md) |
+| Live AWS deployment | The project owner reports a successful deployment. The owner retained no cloud receipts. | [Owner-reported deployment](aws.md#deployment-record) |
 
 ## Acceptance checks
 
@@ -21,7 +22,7 @@
 | Helm install, probes, revision rollout, recovery and removal | Live kind workflow verified the probes and deliberate invalid-version recovery, removed both releases and deleted the kind cluster. |
 | Prometheus, Grafana and Alertmanager | Metric queries returned live data, four dashboards were provisioned and Grafana rendered three current captures. All five alert rules passed sample-based `promtool` tests. Drift and replica-availability alerts were observed in the live Alertmanager API. |
 | Evidently and reliability measurements | Same-window control and budget shift verified with recorded inputs. Native and kind workloads recorded throughput, errors and latency. Hosted runs also recorded resource samples, HPA state and recovery times. |
-| AWS plan, deployment and cleanup | Mock plans and the AWS Helm profile passed. An authorized AWS identity and deployment approval are required for an AWS-backed plan and deployment. Cloud execution, publishing to ECR and cloud cleanup remain outside the observed results. |
+| AWS plan, deployment and cleanup | Mock plans and the AWS Helm profile passed. The project owner reports a successful live AWS deployment. Its exact configuration, live inference, teardown and final charges remain unverified. |
 
 ## Security and verification scope
 

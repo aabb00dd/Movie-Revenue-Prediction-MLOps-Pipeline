@@ -2,11 +2,15 @@
 
 Terraform defines a private versioned S3 bucket, immutable ECR registry and optional one-node K3s environment on EC2. The node has no ingress rules. Use Systems Manager for administration and port forwarding. A public IPv4 address provides outbound HTTPS through an internet gateway for the short demo. There is no NAT gateway or managed load balancer. Containers use the scoped node role for S3 release reads and ECR pulls. Use this topology as a single-tenant demonstration. A shared environment needs per-workload credentials, authenticated ingress and a durable control plane.
 
+## Deployment record
+
+The project owner reports a successful live AWS deployment. No screenshots, logs or deployment receipts were retained. The region, services used, inference responses, teardown and final charges remain unverified. The configuration and cost below describe the reproducible Terraform plan and its planning assumptions. [Verification record](verification.md)
+
 ## Cost and design choice
 
 For a four-hour `us-east-1` demonstration, assuming a Linux `t3.medium` at US$0.0416/hour, public IPv4 at US$0.005/hour and a 25 GiB gp3 disk at US$0.08/GiB-month, compute, IP and disk total about **US$0.20**. Modest ECR and S3 storage, requests, transfers and taxes add to that. Use **US$1 as a planning allowance** and check actual rates, credits and transfer before deployment. An EKS standard-support control plane at US$0.10/hour would add about US$0.40 to the same four-hour window, before the worker and any networking charges. K3s was selected to minimize temporary infrastructure and setup complexity. [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/) · [VPC pricing](https://aws.amazon.com/vpc/pricing/) · [EKS pricing](https://aws.amazon.com/eks/pricing/) · [EBS pricing](https://aws.amazon.com/ebs/pricing/)
 
-No AWS deployment is implied by the Terraform files, provider validation or mock plans. The optional budgets notification is account-wide and advisory. The instance targets an OS shutdown after four hours. Terraform teardown is still needed for registries, storage, networking and IAM.
+The optional budgets notification is account-wide and advisory. The instance targets an OS shutdown after four hours. Terraform teardown is still needed for registries, storage, networking and IAM.
 
 ## Validate without a deployment
 
@@ -17,7 +21,7 @@ terraform -chdir=infra/aws validate
 terraform -chdir=infra/aws test
 ```
 
-The default plan omits compute. Mock-provider plans verify the default, the opt-in EC2 topology, and the OIDC subject for the GitHub publishing environment. The S3-backed Helm profile is linted in CI. A live AWS identity was unavailable during verification. The live plan, configuration and deletion remain unverified. Keep state, plans and AWS authentication outside Git.
+The default plan omits compute. Mock-provider plans verify the default, the opt-in EC2 topology, and the OIDC subject for the GitHub publishing environment. The S3-backed Helm profile is linted in CI. The automated verification used mock AWS providers because an AWS identity was unavailable. Keep state, plans and AWS authentication outside Git.
 
 With a short-lived AWS Identity Center or CLI profile available, verify the AWS account and plan from the repository root. Replace the bucket placeholder with a globally unique name. The plan reads provider state and creates no resources.
 
