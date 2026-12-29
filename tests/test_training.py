@@ -58,6 +58,12 @@ def test_quality_gate_rejects_small_or_weak_candidates():
     assert not all(
         quality_gate(Protocol(), 200, {**candidate, "f1": 0}, dummy).values()
     )
+    checks = quality_gate(
+        Protocol(), 200, candidate, dummy, {"roc_auc": 0.9, "f1": 0.8}
+    )
+    assert (
+        not checks["incumbent_auc_tolerance"] and not checks["incumbent_f1_tolerance"]
+    )
 
 
 def test_training_writes_metrics_and_registers_a_local_model(tmp_path, monkeypatch):
@@ -124,3 +130,71 @@ def test_training_writes_metrics_and_registers_a_local_model(tmp_path, monkeypat
             predict.load_runtime()
     finally:
         predict.load_runtime.cache_clear()
+
+
+def test_retraining_compares_new_labels_and_requires_explicit_promotion(
+    tmp_path, monkeypatch
+):
+    from src import registry, train
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        train, "MLFLOW_TRACKING_URI", f"sqlite:///{tmp_path / 'registry.db'}"
+    )
+    dates = pd.date_range("2020-01-01", "2022-05-01", freq="9D")
+    rows = pd.DataFrame(
+        [
+            {
+                "status": "Released",
+                "release_date": day.date(),
+                "revenue": 1000 if index % 2 else 100,
+                "budget": 400 if index % 2 else 50,
+                "runtime": 90,
+            }
+            for index, day in enumerate(dates)
+        ]
+    )
+    first, updated = tmp_path / "first.csv", tmp_path / "updated.csv"
+    rows.loc[rows["release_date"] <= date(2020, 12, 31)].to_csv(first, index=False)
+    rows.to_csv(updated, index=False)
+    initial = train.train(
+        first,
+        tmp_path / "v1",
+        protocol=Protocol(
+            observed_through=date(2021, 1, 1), label_lag_days=0, min_test_rows=5
+        ),
+    )
+    client = train.mlflow.tracking.MlflowClient()
+    version = initial["model_version"]
+    registry.promote(client, train.MODEL_NAME, version)
+    protocol = Protocol(
+        observed_through=date(2022, 6, 1), label_lag_days=0, min_test_rows=5
+    )
+    with pytest.raises(ValueError, match="refreshed publisher snapshot"):
+        train.train(
+            first, tmp_path / "unchanged", protocol=protocol, compare_champion=True
+        )
+    naive = train.train(updated, tmp_path / "initial-only", protocol=protocol)
+    assert naive["quality_gate_passed"]
+    with pytest.raises(ValueError, match="current champion"):
+        registry.promote(client, train.MODEL_NAME, naive["model_version"])
+
+    candidate = train.train(
+        updated, tmp_path / "retrained", protocol=protocol, compare_champion=True
+    )
+    assert candidate["quality_gate_passed"]
+    assert candidate["incumbent"]["version"] == version
+    assert candidate["revenue_median_threshold"] == initial["revenue_median_threshold"]
+    assert (
+        candidate["splits"]["test"]["first_release"]
+        > initial["source"]["mature_through"]
+    )
+    assert (
+        candidate["splits"]["validation"]["last_release"]
+        <= initial["source"]["mature_through"]
+    )
+    assert "incumbent" in candidate["test"]
+    assert registry.current_version(client, train.MODEL_NAME) == version
+    registry.promote(client, train.MODEL_NAME, candidate["model_version"])
+    registry.promote(client, train.MODEL_NAME, version, rollback=True)
+    assert registry.current_version(client, train.MODEL_NAME) == version

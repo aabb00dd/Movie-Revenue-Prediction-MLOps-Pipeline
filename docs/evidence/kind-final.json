@@ -1,0 +1,149 @@
+{
+  "workflow_run": 52528392981,
+  "head": "c382ba7ca968a589616f53201c77ab6973fd89c1",
+  "scope": "Successful kind workflow on a GitHub-hosted runner with deterministic fixture models",
+  "load_duration_seconds": {
+    "fixed_replica": 35,
+    "autoscaler": 115
+  },
+  "load_scenarios": {
+    "one_replica": {
+      "requests": 6002.0,
+      "failures": 0.0,
+      "requests_per_second": 171.79401649646744,
+      "p50_ms": 99.0,
+      "p95_ms": 150.0,
+      "p99_ms": 170.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6jsmr   998m         133Mi           ",
+        "movie-load                       126m         47Mi            "
+      ]
+    },
+    "three_replicas": {
+      "requests": 11889.0,
+      "failures": 0.0,
+      "requests_per_second": 339.40640114432847,
+      "p50_ms": 41.0,
+      "p95_ms": 72.0,
+      "p99_ms": 92.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6jsmr   573m         132Mi           ",
+        "demo-movie-api-d64d5b669-6pzpw   956m         131Mi           ",
+        "demo-movie-api-d64d5b669-shktr   801m         130Mi           ",
+        "movie-load                       168m         46Mi            "
+      ]
+    },
+    "autoscaler": {
+      "requests": 18603.0,
+      "failures": 0.0,
+      "requests_per_second": 161.80098304461023,
+      "p50_ms": 250.0,
+      "p95_ms": 350.0,
+      "p99_ms": 430.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6pzpw   956m         131Mi           ",
+        "demo-movie-api-d64d5b669-shktr   765m         130Mi           ",
+        "movie-load                       305m         46Mi            ",
+        "NAME                             CPU(cores)   MEMORY(bytes)   "
+      ]
+    }
+  },
+  "pod_replacement_elapsed_seconds": 6.44,
+  "hpa_timeline": [
+    {
+      "sample": 0,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 1,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 2,
+      "current": 1,
+      "desired": 4
+    },
+    {
+      "sample": 3,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 4,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 5,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 6,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 7,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 8,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 9,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 10,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 11,
+      "current": 4,
+      "desired": 4
+    }
+  ],
+  "updated_release": {
+    "status": "healthy",
+    "model_version": "fixture-2"
+  },
+  "rollback_release": {
+    "status": "healthy",
+    "model_version": "fixture-2"
+  },
+  "rollback_elapsed_seconds": 13.03,
+  "invalid_rollout_reached_readiness": false,
+  "grafana_dashboards": [
+    "movie-api",
+    "movie-kube",
+    "movie-ml",
+    "movie-quality"
+  ],
+  "grafana_datasource_series": {
+    "movie_model_info": 4,
+    "movie_model_quality_score": 15,
+    "movie_http_requests_total": 10,
+    "kube_deployment_spec_replicas": 8
+  },
+  "live_alertmanager_alerts": {
+    "drift": [
+      "MovieFeatureDrift"
+    ],
+    "unavailable": [
+      "MovieReplicasUnavailable"
+    ]
+  },
+  "helm_remaining_releases": [],
+  "disposable_cluster_deleted": true
+}

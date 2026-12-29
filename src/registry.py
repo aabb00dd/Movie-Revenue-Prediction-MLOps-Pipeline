@@ -39,11 +39,13 @@ def promote(
             )
         )
         receipt = json.loads(evaluation.read_text())
+    checks = receipt.get("quality_checks", {})
     if (
         receipt.get("model_version") != str(model.version)
         or receipt.get("run_id") != model.run_id
         or receipt.get("quality_gate_passed") is not True
-        or not all(receipt.get("quality_checks", {}).values())
+        or not checks
+        or not all(value is True for value in checks.values())
     ):
         raise ValueError(
             "No passing evaluation receipt was found for this model version"
@@ -52,6 +54,14 @@ def promote(
         raise ValueError("Rollback requires a previously promoted version")
     previous = current_version(client, name)
     if previous != version:
+        if (
+            not rollback
+            and previous is not None
+            and receipt.get("incumbent", {}).get("version") != previous
+        ):
+            raise ValueError(
+                "Compare the candidate with the current champion before promoting it"
+            )
         if previous is not None:
             client.set_registered_model_alias(name, "previous", previous)
         client.set_registered_model_alias(name, "champion", version)

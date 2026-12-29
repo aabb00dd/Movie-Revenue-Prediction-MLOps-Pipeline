@@ -1,0 +1,10 @@
+Selected unmodified log lines from GitHub Actions kind job 162515233373.
+Run 52528392981 tested c382ba7ca968a589616f53201c77ab6973fd89c1.
+
+2026-12-29T13:23:01.0767796Z Rollback was a success! Happy Helming!
+2026-12-29T13:23:06.3734404Z release "demo" uninstalled
+2026-12-29T13:23:06.4438894Z prometheus.monitoring.coreos.com "monitor-kube-prometheus-st-prometheus" deleted from monitoring namespace
+2026-12-29T13:23:06.4482603Z alertmanager.monitoring.coreos.com "monitor-kube-prometheus-st-alertmanager" deleted from monitoring namespace
+2026-12-29T13:23:07.2547237Z release "monitor" uninstalled
+2026-12-29T13:23:09.0904125Z Deleting cluster "movie" ...
+2026-12-29T13:23:17.1168310Z Deleted nodes: ["movie-control-plane"]

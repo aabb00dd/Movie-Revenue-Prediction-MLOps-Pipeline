@@ -27,6 +27,8 @@ from xgboost import XGBClassifier
 from src.config import DATA_PATH, MLFLOW_TRACKING_URI, MODELS_DIR, TARGET_DEFINITION
 from src.data import PRE_RELEASE_COLUMNS, clean_tmdb_data, label_revenue, load_raw_data
 from src.features import fit_transform_features, transform_features
+from src.predict import load_release
+from src.registry import current_version, export
 
 RANDOM_SEED = 42
 EXPERIMENT_NAME = "movie-revenue-prediction"
@@ -41,21 +43,44 @@ class Protocol(BaseModel):
     min_test_auc: float = Field(default=0.7, gt=0.5, le=1)
     min_test_f1: float = Field(default=0.55, gt=0, le=1)
     min_auc_gain_over_dummy: float = Field(default=0.05, gt=0, le=0.5)
+    max_incumbent_auc_loss: float = Field(default=0.02, ge=0, le=1)
+    max_incumbent_f1_loss: float = Field(default=0.03, ge=0, le=1)
 
 
-def split_movies(movies: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], float]:
-    """Keep every release day intact and define the target from training only."""
+class Incumbent(BaseModel):
+    version: str
+    holdout_after: date
+    source_sha256: str
+    threshold: float = Field(gt=0, allow_inf_nan=False)
+    target_definition: str
+
+
+def split_movies(
+    movies: pd.DataFrame, incumbent: Incumbent | None = None
+) -> tuple[dict[str, pd.DataFrame], float]:
+    """Keep release days intact and reuse the original target for comparisons."""
     movies = movies.sort_values("release_date", kind="stable")
     dates = movies["release_date"]
-    validation_start, test_start = dates.iloc[
-        [len(movies) * 3 // 5, len(movies) * 4 // 5]
-    ]
+    if incumbent is None:
+        validation_start, test_start = dates.iloc[
+            [len(movies) * 3 // 5, len(movies) * 4 // 5]
+        ]
+    else:
+        test_start = pd.Timestamp(incumbent.holdout_after) + pd.Timedelta(days=1)
+        earlier = dates.loc[dates.lt(test_start)]
+        if earlier.empty:
+            raise ValueError(
+                "The refreshed snapshot needs releases before the new holdout."
+            )
+        validation_start = earlier.iloc[len(earlier) * 4 // 5]
     splits = {
         "train": movies.loc[dates.lt(validation_start)],
         "validation": movies.loc[dates.ge(validation_start) & dates.lt(test_start)],
         "test": movies.loc[dates.ge(test_start)],
     }
-    threshold = float(splits["train"]["revenue"].median())
+    threshold = (
+        incumbent.threshold if incumbent else float(splits["train"]["revenue"].median())
+    )
     for key, rows in splits.items():
         labels = label_revenue(rows, threshold)
         if labels.nunique() != 2:
@@ -99,8 +124,9 @@ def quality_gate(
     test_rows: int,
     candidate: dict[str, float],
     dummy: dict[str, float],
+    incumbent: dict[str, float] | None = None,
 ) -> dict[str, bool]:
-    return {
+    checks = {
         "minimum_test_rows": test_rows >= protocol.min_test_rows,
         "minimum_test_auc": candidate["roc_auc"] >= protocol.min_test_auc,
         "minimum_test_f1": candidate["f1"] >= protocol.min_test_f1,
@@ -108,11 +134,27 @@ def quality_gate(
             candidate["roc_auc"] - dummy["roc_auc"] >= protocol.min_auc_gain_over_dummy
         ),
     }
+    if incumbent is not None:
+        checks["incumbent_auc_tolerance"] = (
+            candidate["roc_auc"]
+            >= incumbent["roc_auc"] - protocol.max_incumbent_auc_loss
+        )
+        checks["incumbent_f1_tolerance"] = (
+            candidate["f1"] >= incumbent["f1"] - protocol.max_incumbent_f1_loss
+        )
+    return checks
 
 
-def prepare_splits(data_path: Path, protocol: Protocol):
+def prepare_splits(
+    data_path: Path, protocol: Protocol, incumbent: Incumbent | None = None
+):
     with data_path.open("rb") as stream:
         sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    if incumbent is not None:
+        if sha256 == incumbent.source_sha256:
+            raise ValueError("Retraining requires a refreshed publisher snapshot.")
+        if protocol.observed_through is None:
+            raise ValueError("Set the refreshed snapshot date with --observed-through.")
     raw = load_raw_data(data_path, pre_release=True)
     clean = clean_tmdb_data(raw)
     if len(clean) < 10:
@@ -126,7 +168,7 @@ def prepare_splits(data_path: Path, protocol: Protocol):
     mature = clean.loc[clean["release_date"].le(mature_through)]
     if len(mature) < 10:
         raise ValueError("Fewer than ten releases have sufficient label follow-up.")
-    return split_movies(mature), {
+    return split_movies(mature, incumbent), {
         "filename": data_path.name,
         "sha256": sha256,
         "source_rows": len(raw),
@@ -144,12 +186,9 @@ def train(
     *,
     protocol: Protocol | None = None,
     model_name: str = MODEL_NAME,
+    compare_champion: bool = False,
 ) -> dict:
     protocol = protocol or Protocol()
-    (splits, threshold), source = prepare_splits(data_path, protocol)
-    selected_columns = [col for col in PRE_RELEASE_COLUMNS if col in splits["train"]]
-    raw = {name: rows[selected_columns] for name, rows in splits.items()}
-    outcome = {name: rows["high_revenue"] for name, rows in splits.items()}
     models_dir = models_dir.resolve()
     models_dir.parent.mkdir(parents=True, exist_ok=True)
     if models_dir.exists() and any(models_dir.iterdir()):
@@ -158,8 +197,37 @@ def train(
         )
 
     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-    mlflow.set_experiment(EXPERIMENT_NAME)
     with TemporaryDirectory(dir=models_dir.parent) as temp_dir:
+        incumbent = None
+        incumbent_runtime = None
+        if compare_champion:
+            client = mlflow.tracking.MlflowClient()
+            champion = current_version(client, model_name)
+            if champion is None:
+                raise ValueError(
+                    "Promote an initial model before comparing a retrained candidate."
+                )
+            directory = Path(temp_dir) / "incumbent"
+            release = export(client, model_name, champion, directory)
+            prior = json.loads((directory / "model_metadata.json").read_text())
+            incumbent = Incumbent(
+                version=champion,
+                holdout_after=date.fromisoformat(prior["source"]["mature_through"]),
+                source_sha256=prior["source"]["sha256"],
+                threshold=prior["revenue_median_threshold"],
+                target_definition=prior["target_definition"],
+            )
+            incumbent_runtime = load_release(
+                directory, champion, release["manifest_sha256"]
+            )
+
+        (splits, threshold), source = prepare_splits(data_path, protocol, incumbent)
+        selected_columns = [
+            col for col in PRE_RELEASE_COLUMNS if col in splits["train"]
+        ]
+        raw = {name: rows[selected_columns] for name, rows in splits.items()}
+        outcome = {name: rows["high_revenue"] for name, rows in splits.items()}
+        mlflow.set_experiment(EXPERIMENT_NAME)
         artifacts = Path(temp_dir) / "bundle"
         features = {
             "train": fit_transform_features(raw["train"], artifacts_dir=artifacts)
@@ -186,12 +254,26 @@ def train(
             name: evaluate_model(estimators[name], features["test"], outcome["test"])
             for name in ("dummy_prior", "logistic", selected)
         }
+        if incumbent_runtime is not None:
+            incumbent_features = transform_features(
+                raw["test"], artifacts=incumbent_runtime.preprocessing
+            )
+            final["incumbent"] = evaluate_model(
+                incumbent_runtime.model, incumbent_features, outcome["test"]
+            )
         checks = quality_gate(
-            protocol, len(splits["test"]), final[selected], final["dummy_prior"]
+            protocol,
+            len(splits["test"]),
+            final[selected],
+            final["dummy_prior"],
+            final.get("incumbent"),
         )
         metadata = {
             "model_type": "XGBClassifier",
-            "target_definition": TARGET_DEFINITION,
+            "target_definition": incumbent.target_definition
+            if incumbent
+            else TARGET_DEFINITION,
+            "target_threshold_source": "incumbent" if incumbent else "training_median",
             "decision_probability": 0.5,
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "source": source,
@@ -220,6 +302,8 @@ def train(
                 if name != "missing"
             },
         }
+        if incumbent is not None:
+            metadata["incumbent"] = incumbent.model_dump(mode="json")
         joblib.dump(model, artifacts / "revenue_model.joblib")
         with mlflow.start_run(run_name="chronological_release_evaluation") as run:
             metadata["run_id"] = run.info.run_id
@@ -234,6 +318,7 @@ def train(
                     "random_seed": RANDOM_SEED,
                     "quality_gate_passed": all(checks.values()),
                     "label_lag_days": protocol.label_lag_days,
+                    **({"incumbent_version": incumbent.version} if incumbent else {}),
                 }
             )
             mlflow.log_metrics(
@@ -312,6 +397,11 @@ def main() -> None:
     parser.add_argument("--observed-through", type=date.fromisoformat)
     parser.add_argument("--label-lag-days", type=int, default=365)
     parser.add_argument("--model-name", default=MODEL_NAME)
+    parser.add_argument(
+        "--compare-champion",
+        action="store_true",
+        help="compare on a new labelled cohort after the champion's holdout",
+    )
     args = parser.parse_args()
     train(
         args.data,
@@ -320,6 +410,7 @@ def main() -> None:
             observed_through=args.observed_through, label_lag_days=args.label_lag_days
         ),
         model_name=args.model_name,
+        compare_champion=args.compare_champion,
     )
 
 

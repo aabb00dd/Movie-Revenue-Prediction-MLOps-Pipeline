@@ -68,19 +68,25 @@ def validate_manifest(
 
 @lru_cache(maxsize=1)
 def load_runtime() -> Runtime:
-    expected_version = environ.get("MOVIE_MODEL_VERSION", "")
-    expected_hash = environ.get("MOVIE_MANIFEST_SHA256", "")
-    validate_manifest(MODELS_DIR, expected_version, expected_hash)
-    metadata_path = MODELS_DIR / "model_metadata.json"
+    return load_release(
+        MODELS_DIR,
+        environ.get("MOVIE_MODEL_VERSION", ""),
+        environ.get("MOVIE_MANIFEST_SHA256", ""),
+    )
+
+
+def load_release(directory: Path, expected_version: str, expected_hash: str) -> Runtime:
+    validate_manifest(directory, expected_version, expected_hash)
+    metadata_path = directory / "model_metadata.json"
     metadata = json.loads(metadata_path.read_text()) if metadata_path.is_file() else {}
-    model_path = MODELS_DIR / "revenue_model.joblib"
+    model_path = directory / "revenue_model.joblib"
     if not model_path.is_file():
         raise FileNotFoundError(model_path)
     release = str(metadata.get("model_version") or "local-unregistered")
     if expected_version and release != expected_version:
         raise ValueError("Loaded model version differs from the configured release")
     model = joblib.load(model_path)
-    preprocessing = load_feature_artifacts(MODELS_DIR)
+    preprocessing = load_feature_artifacts(directory)
     if not isinstance(model, XGBClassifier):
         raise ValueError("Unexpected classifier type")
     if model.feature_names_in_.tolist() != preprocessing["feature_columns"]:

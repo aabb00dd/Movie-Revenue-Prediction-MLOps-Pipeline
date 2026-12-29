@@ -9,7 +9,7 @@ import pandas as pd
 from src.data import PRE_RELEASE_COLUMNS
 from src.features import transform_features
 from src.predict import load_runtime
-from src.train import Protocol, prepare_splits
+from src.train import Incumbent, Protocol, prepare_splits
 
 
 def main():
@@ -20,7 +20,12 @@ def main():
     args = parser.parse_args()
     metadata = json.loads(args.evaluation.read_text())
     protocol = Protocol.model_validate(metadata["protocol"])
-    (splits, threshold), source = prepare_splits(args.data, protocol)
+    incumbent = (
+        Incumbent.model_validate(metadata["incumbent"])
+        if "incumbent" in metadata
+        else None
+    )
+    (splits, threshold), source = prepare_splits(args.data, protocol, incumbent)
     if (
         source["sha256"] != metadata["source"]["sha256"]
         or threshold != metadata["revenue_median_threshold"]

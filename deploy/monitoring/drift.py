@@ -130,10 +130,17 @@ def main():
     if args.evaluation:
         evaluation = json.loads(args.evaluation.read_text())
         for model, result in evaluation["test"].items():
+            model_version = (
+                evaluation["incumbent"]["version"]
+                if model == "incumbent"
+                else evaluation["model_version"]
+            )
             quality.append(
                 (
-                    f"{model}-v{evaluation['model_version']}",
-                    "chronological_holdout",
+                    f"{model}-v{model_version}",
+                    "later_labelled_holdout"
+                    if "incumbent" in evaluation
+                    else "chronological_holdout",
                     evaluation["splits"]["test"]["rows"],
                     result,
                 )

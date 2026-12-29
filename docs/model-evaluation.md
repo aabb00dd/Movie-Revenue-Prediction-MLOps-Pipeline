@@ -39,3 +39,24 @@ uv run --locked --group train python -m src.registry export champion --out model
 ```
 
 The command returns the registry version and manifest SHA-256. Pass both to inference through `MOVIE_MODEL_VERSION` and `MOVIE_MANIFEST_SHA256`, and mount the release directory read-only through `MOVIE_MODELS_DIR`. Each running deployment pins an immutable release. Alias changes have no effect on a running pod until deployment. Use `src.registry rollback <previously-promoted-version>` and redeploy its release. Operate aliases from a single release process. The model bundle contains trusted joblib files and must come from the controlled registry and artifact store. A checksum pinned independently of the bundle detects tampering.
+
+## Evaluate a candidate on later labels
+
+Retraining keeps the champion's original revenue threshold so the models predict the same outcome. The candidate fits only on releases at or before the champion's label-maturity cutoff. Model selection uses an earlier validation partition, and the champion and candidate score the same later holdout using their own preprocessing. Training rejects the same input hash and requires a dated refreshed snapshot. New candidates remain unaliased. Manual promotion requires a passing receipt tied to the current champion, and rollback can restore a version that previously served as champion.
+
+The verified comparison used [Kaggle snapshot 1136](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies/versions/1136) with SHA-256 `fa5d1662a3342a5b33f9b07e852b2e7abebe4917b1a58cfded958489d03e92ef`. The later holdout contained **782 releases**, from January 6, 2024 through December 27, 2025, including 23 positives (2.9%).
+
+| Model on the same later holdout | ROC-AUC | F1 | Precision | Recall |
+|---|---:|---:|---:|---:|
+| Incumbent v1 | 0.8715 | 0.6000 | 0.7059 | 0.5217 |
+| Retrained candidate v4 | 0.9214 | 0.6977 | 0.7500 | 0.6522 |
+
+The candidate passed the minimum holdout and metric requirements and the configured maximum losses against the incumbent (0.02 AUC and 0.03 F1). Only 23 releases cleared the revenue threshold, so the precision, recall and F1 comparisons are sensitive to individual outcomes. Version 1 remained `champion`. The promoted-version and stale-candidate paths are exercised with test fixtures. [Later-label evaluation and alias receipt](evidence/later-labelled-retraining.json)
+
+```sh
+uv run --locked --group train python -m src.train \
+  --data data/raw/tmdb-version-1136.csv --observed-through 2026-12-29 \
+  --models models/later-candidate --compare-champion
+```
+
+Use the registered version ID printed by training after reviewing the comparison. The `promote` command refuses a candidate compared against an earlier champion when a different model holds that alias.
