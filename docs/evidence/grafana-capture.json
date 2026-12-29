@@ -1,0 +1,45 @@
+{
+  "scope": "Genuine Chromium captures of local Grafana using persisted live Prometheus scrapes from registered model v1, Evidently budget shift and the later labelled evaluation",
+  "grafana": "12.4.0",
+  "prometheus": "3.5.0",
+  "api_version": "1",
+  "observed_capture_requests_by_status": {
+    "200": 109,
+    "422": 4
+  },
+  "prometheus_series": {
+    "movie_feature_drift_detected": 3,
+    "movie_http_requests_total": 5,
+    "movie_model_info": 1,
+    "movie_model_quality_score": 20,
+    "movie_predictions_total": 2
+  },
+  "from_epoch_ms": 1798566250842,
+  "to_epoch_ms": 1798566299766,
+  "dashboards": {
+    "movie-api": {
+      "file": "grafana-api-performance.png",
+      "canvas_count": 5,
+      "bytes": 85940,
+      "width": 1500,
+      "height": 1110,
+      "sha256": "e9d1134f223a4d7d17ddb5042ac8c30342f5a1382a52e67296d1feeccb7e9d6f"
+    },
+    "movie-ml": {
+      "file": "grafana-model-monitoring.png",
+      "canvas_count": 7,
+      "bytes": 139372,
+      "width": 1500,
+      "height": 1410,
+      "sha256": "da90381fd7d6ba3d0850afaa0063f8fa0a2a4c24d3c5223f6c10ec0401a56d0b"
+    },
+    "movie-quality": {
+      "file": "grafana-labelled-quality.png",
+      "canvas_count": 4,
+      "bytes": 98025,
+      "width": 1500,
+      "height": 810,
+      "sha256": "ac96e8a29168786aae67c2189ccf35095dbc2dfb2773adfe68c0e6cc4c452635"
+    }
+  }
+}

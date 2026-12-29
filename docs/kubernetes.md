@@ -37,6 +37,16 @@ Standard kind networking may lack NetworkPolicy enforcement. The chart keeps end
 
 The [hosted kind workflow](../.github/workflows/platform.yml) builds an API image and a small training-fixture image. Its [experiment runner](../.github/scripts/kind-verify.sh) installs the charts, runs in-cluster Locust traffic through the Service, samples Metrics Server and autoscaler status, deletes a pod, attempts a rollout with an invalid model version, rolls back, and removes both Helm releases. The fixture establishes infrastructure behavior. The [native API receipt](evidence/api.json) verifies the genuine registered model separately.
 
+The completed hosted run used the same 20-user, 35-second workload for each fixed-replica run. The later HPA run used 45 users for 115 seconds.
+
+| Hosted kind run | Requests | Failures | Requests/sec | P50 | P95 | P99 |
+|---|---:|---:|---:|---:|---:|---:|
+| One replica | 6,002 | 0 | 171.8 | 99 ms | 150 ms | 170 ms |
+| Three replicas | 11,889 | 0 | 339.4 | 41 ms | 72 ms | 92 ms |
+| HPA workload | 18,603 | 0 | 161.8 | 250 ms | 350 ms | 430 ms |
+
+Kubernetes replaced a deleted pod in 6.44 seconds. Metrics Server and the autoscaler recorded the transition from one replica to four. Helm restored `fixture-2` in 13.03 seconds after the invalid release failed readiness. Both releases uninstalled and the disposable cluster was removed. CPU and memory samples are in the [measurement receipt](evidence/kind-final.json). [Cleanup log](evidence/kind-cleanup-log.txt)
+
 - The one- and three-replica intervals use the same workload, concurrency and duration. Record aggregate and per-route throughput, error count and P50/P95/P99 from the Locust CSV, and resource samples from Kubernetes.
 - The autoscaling interval uses higher load. Check both desired and current replica counts in the saved timeline. Local virtual-machine contention, HTTP connection reuse and CPU target settings affect measured scaling.
 - For a model update, create a new bundle image, load its tag into kind, and update the bundle image, numeric version and manifest SHA together. For recovery, `helm history` shows the previous revision and `helm rollback demo <revision> -n movie --wait` restores it. Registry alias rollback and Kubernetes rollout are separate operations.

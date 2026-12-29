@@ -9,6 +9,16 @@ Prometheus reads the FastAPI endpoint through a ServiceMonitor. Kubernetes state
 | Model and input monitoring | Predicted classes and score distribution, budget and runtime histograms, missing optional inputs, drift and active model version |
 | Labelled model quality | ROC-AUC, F1, precision, recall and labelled cohort size by classifier and source |
 
+## Dashboard captures
+
+These are browser captures of Grafana 12.4.0 populated by Prometheus. Request and input charts use a local capture with the real registered release v1 and a short series of single and batch requests. The workload includes deliberate invalid inputs to show the error series. The drift panel uses the controlled budget-shift experiment. The quality chart uses labelled results from the later TMDB cohort. The [capture receipt](evidence/grafana-capture.json) records the source window and series counts.
+
+- [API performance](screenshots/grafana-api-performance.png)
+- [Model and input monitoring](screenshots/grafana-model-monitoring.png)
+- [Labelled model quality](screenshots/grafana-labelled-quality.png)
+
+The Kubernetes dashboard and its live metrics were verified separately in the [completed kind run](evidence/kind-final.json).
+
 ## In-cluster monitoring
 
 The [kind experiment script](../.github/scripts/kind-verify.sh) provisions kube-prometheus-stack, creates a per-run admin secret, installs Pushgateway and labels the dashboard ConfigMap for Grafana discovery. It uses port forwarding for Prometheus, Grafana and Alertmanager verification. Keep monitoring Services internal. The portfolio profile uses Alertmanager's API for evidence and has no external webhook destination.
@@ -38,4 +48,4 @@ Add `--simulate-shift` to multiply current budgets by 30, or add `--pushgateway 
 
 The same-window control passed without drift. Multiplying budgets by 30 flagged budget alone. The chronological train/test comparison also found natural differences in budget, runtime and release year. That last result is expected because the comparison windows cover different release periods. The actual 1,500 labelled historical predictions gave ROC-AUC 0.9538 and F1 0.8156. Prediction probability telemetry carries no ground-truth label. [Machine-readable evidence](evidence/drift.json)
 
-Review drift and independently measured quality before retraining. Run a fresh chronological candidate with representative later labels, compare it against the fixed baseline and incumbent, and review the gate receipt before explicit promotion. The project does not automatically move the `champion` alias.
+Review drift alongside independently measured quality. Run `--compare-champion` to compare a retrained candidate with the current champion on a common, later labelled holdout. The [retraining protocol and observed result](model-evaluation.md#evaluate-a-candidate-on-later-labels) document the gates and alias status. Training does not move the `champion` alias.

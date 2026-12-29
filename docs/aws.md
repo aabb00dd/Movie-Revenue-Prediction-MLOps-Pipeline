@@ -17,7 +17,20 @@ terraform -chdir=infra/aws validate
 terraform -chdir=infra/aws test
 ```
 
-The default plan omits compute. The mock provider tests both that configuration and the opt-in EC2 topology. To obtain an AWS-backed plan, use a short-lived authorized Identity Center or AWS CLI profile and run `terraform plan -var='artifact_bucket=<unique-name>' -var='create_demo_node=true' -out=demo.tfplan`. Refreshing and planning do not create resources. Keep state, plans and AWS keys outside Git.
+The default plan omits compute. Mock-provider plans verify the default, the opt-in EC2 topology, and the OIDC subject for the GitHub publishing environment. The S3-backed Helm profile is linted in CI. A live AWS identity was unavailable during verification. The live plan, configuration and deletion remain unverified. Keep state, plans and AWS authentication outside Git.
+
+With a short-lived AWS Identity Center or CLI profile available, verify the AWS account and plan from the repository root. Replace the bucket placeholder with a globally unique name. The plan reads provider state and creates no resources.
+
+```sh
+export AWS_PROFILE=movie-demo
+export AWS_REGION=us-east-1
+aws sts get-caller-identity --query Account --output text
+terraform -chdir=infra/aws init
+terraform -chdir=infra/aws plan \
+  -var='artifact_bucket=<unique-name>' -var='create_demo_node=true' \
+  -out=demo.tfplan
+terraform -chdir=infra/aws show -no-color demo.tfplan
+```
 
 ## Demonstration after cost approval
 
@@ -26,3 +39,13 @@ The default plan omits compute. The mock provider tests both that configuration 
 3. Copy an exported, gated model to `s3://<artifact-bucket>/releases/<version>/` using temporary operator credentials. Record the manifest SHA. Use `aws ssm start-session --target <instance-id>` and confirm `sudo k3s kubectl get nodes` before proceeding. Load the ECR image through an image pull secret created with temporary permissions in the `movie` namespace.
 4. Install the [chart](../deploy/helm/movie-api) using the node's Kubeconfig. Set `image.repository`, `image.tag`, `imagePullSecrets`, `model.source=s3`, `model.s3Uri`, `model.region`, `model.version` and `model.manifestSha256`. Use the default ClusterIP Service and Systems Manager forwarding for verification. Capture the API response, pod status, image digest and artifact version.
 5. Run `terraform destroy` with the same variables and state. The demo bucket and repository are configured for deletion even when they contain artifacts. Verify the tagged EC2 instances and volumes are gone, and check that S3, ECR, networking and the optional budget and OIDC role have no remaining project resources. Save sanitized plan/apply/destroy evidence outside the Terraform state.
+
+Use the approved plan for the apply. During the demonstration, retain the bucket name, ECR repository name and instance ID in a local note before teardown. With an SSM session on the node, forward its Kubernetes service to the node's loopback interface using `sudo k3s kubectl -n movie port-forward svc/demo-movie-api 18080:8000`. Keep that session open and launch a second session from the operator machine with the Session Manager plugin installed.
+
+```sh
+aws ssm start-session --target "$MOVIE_INSTANCE_ID" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["18080"],"localPortNumber":["18080"]}'
+```
+
+Confirm `/readyz` returns the intended release version and `/predict` uses that same version before collecting evidence. End both sessions before teardown. Inspect `terraform state list` after destruction, then independently check the recorded AWS resource names and project tags. A terminated instance may remain in the console temporarily, so verify its state and confirm its EBS volume is gone.

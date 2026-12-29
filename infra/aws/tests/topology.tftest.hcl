@@ -29,4 +29,19 @@ run "static_plan_k3s_is_private_and_ephemeral" {
     condition     = aws_instance.node[0].root_block_device[0].delete_on_termination && aws_instance.node[0].instance_initiated_shutdown_behavior == "terminate"
     error_message = "The demo node must terminate on OS shutdown and delete the attached disk."
   }
+  assert {
+    condition     = aws_vpc_security_group_egress_rule.https[0].from_port == 443 && aws_vpc_security_group_egress_rule.https[0].to_port == 443
+    error_message = "The managed outbound rule must allow only HTTPS."
+  }
+}
+
+run "static_plan_oidc_is_scoped_to_the_demo_environment" {
+  command = plan
+  variables {
+    github_oidc_provider_arn = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+  }
+  assert {
+    condition     = jsondecode(aws_iam_role.github_publish[0].assume_role_policy).Statement[0].Condition.StringEquals["token.actions.githubusercontent.com:sub"] == "repo:aabb00dd/Movie-Revenue-Prediction-MLOps-Pipeline:environment:aws-demo"
+    error_message = "The ECR publisher must only trust the configured GitHub environment."
+  }
 }

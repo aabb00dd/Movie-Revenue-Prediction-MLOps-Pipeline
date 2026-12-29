@@ -13,7 +13,7 @@ DASHBOARDS = {
                 'sum(rate(movie_http_requests_total{route=~"/predict.*"}[2m]))',
             ),
             (
-                "P50, P95 and P99 response latency",
+                "P50, P95 and P99 latency (seconds)",
                 [
                     (
                         f"P{round(quantile * 100)}",
@@ -88,22 +88,25 @@ DASHBOARDS = {
                 "sum by (class, version) (rate(movie_predictions_total[2m]))",
             ),
             (
-                "Prediction probability distribution",
+                "Prediction probability buckets (observations/sec)",
                 "sum by (le) (rate(movie_high_revenue_probability_bucket[2m]))",
             ),
             (
-                "Budget distribution",
+                "Budget buckets in USD (observations/sec)",
                 "sum by (le) (rate(movie_request_budget_usd_bucket[2m]))",
             ),
             (
-                "Runtime distribution",
+                "Runtime buckets in minutes (observations/sec)",
                 "sum by (le) (rate(movie_request_runtime_minutes_bucket[2m]))",
             ),
             (
-                "Missing optional input rate",
-                "sum by (field) (rate(movie_missing_input_total[2m]))",
+                "Missing optional inputs per second",
+                [("{{field}}", "sum by (field) (rate(movie_missing_input_total[2m]))")],
             ),
-            ("Detected feature drift", "movie_feature_drift_detected"),
+            (
+                "Detected feature drift",
+                [("{{feature}}", "movie_feature_drift_detected")],
+            ),
             ("Active model release", "max by (version) (movie_model_info)"),
         ],
     ),

@@ -40,3 +40,9 @@ The Codex app-server allowance lookup returned no five-hour percentage. Preserve
 - Hosted run `52525891584` verified live Grafana metric queries and four dashboard UIDs, Alertmanager drift and unavailable-replica alerts, a pinned rolling update, and a 16.17-second rollback after a deliberately invalid release. `docs/evidence/kind-reliability.json` preserves the observed results.
 - The application Helm release uninstalled and the disposable kind cluster was deleted. The monitoring-only Helm uninstall exposed operator finalizers. The experiment runner now deletes the monitoring custom resources before uninstalling their operator. Check the latest PR run for the end-to-end cleanup result.
 - The full data pipeline also reproduced the same splits, threshold, metrics and gates in the final lean MLflow environment. Continue from the PR's latest GitHub Actions run and the last section of `docs/verification.md`.
+
+## Final evidence checkpoint
+
+- Hosted run `52528392981` passed end to end on `c382ba7`, including both Helm uninstalls and kind deletion. The repository retains the aggregate measurements and original teardown log lines. The follow-up changes add a later-label gate and named Grafana legends, so check the PR's latest validation before review. Existing completed runs do not need to be rerun manually.
+- Genuine publisher snapshot 1136 added a holdout of 782 later releases. Candidate v4 passed the gate on that holdout, where v1 remained the registered champion. The comparison and captured Grafana screens use recorded measurements. Sixteen pytest tests and three Terraform mock plans passed locally.
+- Five-hour quota was checked again without a returned window percentage. The branch and these receipts are the resume checkpoint. The remaining AWS verification requires a connected AWS identity and explicit approval before provisioning.

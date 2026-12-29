@@ -40,6 +40,11 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked && uv --directory deploy/monitoring sync --locked
+      - name: Validate the AWS S3 Helm profile
+        run: |
+          helm lint deploy/helm/movie-api --set model.source=s3 \
+            --set model.s3Uri=s3://movie-fixture/releases/1 --set-string model.version=1 \
+            --set-string model.manifestSha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
       - name: Evaluate the rendered Prometheus alert rules
         run: |
           mkdir -p "$RUNNER_TEMP/movie-rules"

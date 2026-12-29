@@ -6,6 +6,8 @@ Predict a movie’s revenue tier from release metadata, evaluate on future-dated
 
 The XGBoost candidate reached **0.954 ROC-AUC**, **0.816 F1**, **0.820 precision** and **0.812 recall** on 2,292 held-out releases. The locked split, training-only revenue median, logistic baseline and reproducibility receipts are in the [model evaluation](docs/model-evaluation.md). Historical course scores used a different protocol.
 
+A retrained candidate reached **0.921 ROC-AUC** and **0.698 F1** on 782 later releases, versus **0.871** and **0.600** for the incumbent on the same labels. It passed the quality gates, and version 1 remained champion. In the successful kind run, three replicas served **339.4 requests/sec**, up from **171.8 requests/sec** with one replica under the same fixture workload. [Retraining comparison](docs/model-evaluation.md#evaluate-a-candidate-on-later-labels) · [Kubernetes measurements](docs/kubernetes.md#experiments)
+
 | Stage | Stack | Purpose |
 |---|---|---|
 | Train and evaluate | Python, Pydantic, pandas, XGBoost, scikit-learn | Chronological holdout, training-only fitted state and quality checks |
@@ -20,14 +22,21 @@ flowchart LR
     B --> C["Train-only preprocessing and target"]
     C --> D["XGBoost and baselines"]
     D --> E["MLflow runs and model registry"]
-    E --> F["Quality gate and manual promotion"]
+    E --> Q["Offline evaluation and quality gates"]
+    N["Later publisher snapshot"] --> T["Same-target comparison with champion"]
+    E --> T --> Q
+    Q --> F["Manual promotion or verified rollback"]
     F --> G["Versioned release and manifest"]
     G --> H["FastAPI on Kubernetes / Helm"]
     G -. AWS option .-> S3["Private S3"] --> H
     CI["GitHub Actions"] --> I["Verified OCI image / GHCR"] --> H
     I -. approved AWS publish .-> ECR["ECR"] --> H
-    H --> P["Prometheus and Grafana"] --> M["Alertmanager"]
-    R["Evidently and historical labelled replay"] --> P
+    H --> P["Prometheus"]
+    H --> K["Kubernetes state and resource metrics"] --> P
+    P --> V["Grafana dashboards"]
+    P --> M["Alertmanager"]
+    R["Evidently and verified labelled metrics"] --> W["Pushgateway"] --> P
+    M -. operator reviews drift .-> T
     L["Locust"] --> H
 ```
 
@@ -61,6 +70,10 @@ curl -fsS http://127.0.0.1:8000/predict \
 - [Monitoring and drift](docs/monitoring.md) covers four provisioned dashboards, labelled replay, alert checks and Evidently reports.
 - [AWS and Terraform](docs/aws.md) covers the K3s-on-EC2 design, isolated roles, S3 and ECR, estimated cost, and cleanup. AWS provisioning requires explicit approval.
 - [Verification](docs/verification.md) links measured results and distinguishes observed outcomes from remaining checks.
+
+Grafana comparing the incumbent and candidate on the later labelled holdout. The screenshot uses recorded evaluation metrics exposed through Prometheus. [Dashboard captures and verification](docs/monitoring.md#dashboard-captures)
+
+![Grafana panels for ROC-AUC, F1, precision, recall and labelled cohort size](docs/screenshots/grafana-labelled-quality.png)
 
 ## Development
 
