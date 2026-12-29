@@ -178,5 +178,9 @@ port_forward "$app_namespace" "svc/$app" 18081:8000
 wait_for curl -fsS http://127.0.0.1:18081/readyz > "$artifacts/rollback-ready.json"
 jq -e '.model_version == "fixture-2"' "$artifacts/rollback-ready.json" >/dev/null
 helm uninstall demo -n "$app_namespace" --wait --timeout 2m
+# Let the monitoring operator finalize the custom resources before Helm removes it.
+kubectl -n "$monitor_namespace" delete "prometheus/$prom_service" "alertmanager/$alert_service" \
+  --wait --timeout=90s
 helm uninstall monitor -n "$monitor_namespace" --wait --timeout 3m
 helm list -A -o json > "$artifacts/helm-cleanup.json"
+jq -e 'length == 0' "$artifacts/helm-cleanup.json" >/dev/null

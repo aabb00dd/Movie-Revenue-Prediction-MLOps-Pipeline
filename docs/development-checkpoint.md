@@ -34,3 +34,9 @@ The Codex app-server allowance lookup returned no five-hour percentage. Preserve
 - PR #6 tracks the work. On resume, inspect its current head and Actions runs. Continue from the first failing step in `.github/workflows/platform.yml` or `.github/workflows/ci-cd.yml`; use the `movie-platform-evidence` artifact to preserve completed experiment results.
 - Recreate the optional workspace datasets and SQLite artifacts only if absent. For the genuine rerun use Kaggle version 442 and the checksum in `docs/model-evaluation.md`. The previous temporary paths were `/tmp/codex-swift/movie-mlops/data/version-442/` and `/tmp/codex-swift/movie-mlops/actual/`. The tracked JSON receipts are durable.
 - AWS credentials were unavailable for a live plan. Do not retry provisioning without verified access and explicit cost approval.
+
+## Recovery and alerting checkpoint
+
+- Hosted run `52525891584` verified live Grafana metric queries and four dashboard UIDs, Alertmanager drift and unavailable-replica alerts, a pinned rolling update, and a 16.17-second rollback after a deliberately invalid release. `docs/evidence/kind-reliability.json` preserves the observed results.
+- The application Helm release uninstalled and the disposable kind cluster was deleted. The monitoring-only Helm uninstall exposed operator finalizers. The experiment runner now deletes the monitoring custom resources before uninstalling their operator. Check the latest PR run for the end-to-end cleanup result.
+- The full data pipeline also reproduced the same splits, threshold, metrics and gates in the final lean MLflow environment. Continue from the PR's latest GitHub Actions run and the last section of `docs/verification.md`.
