@@ -1,35 +1,43 @@
+import json
+from datetime import date
+
 import pandas as pd
 import pytest
-from sklearn.model_selection import train_test_split
+from pandas.testing import assert_frame_equal
 
 from src.data import clean_tmdb_data, load_raw_data
-from src.train import RANDOM_SEED, TEST_SIZE, split_movies
+from src.train import Protocol, quality_gate, split_movies
 
 
-def test_holdout_revenue_does_not_define_target():
-    movies = pd.DataFrame({"revenue": range(1, 21)})
-    _, holdout = train_test_split(movies, test_size=TEST_SIZE, random_state=RANDOM_SEED)
-    movies.loc[holdout.index, "revenue"] = 1000
+def test_future_revenue_does_not_define_target_or_move_date_boundary():
+    movies = pd.DataFrame(
+        {
+            "revenue": [10, 100] * 10,
+            "release_date": pd.date_range("2020-01-01", periods=10).repeat(2),
+        }
+    )
+    splits, threshold = split_movies(movies.sample(frac=1, random_state=42))
+    mutated = movies.copy()
+    mutated.loc[splits["test"].index, "revenue"] *= 3
+    changed, second_threshold = split_movies(mutated)
+    assert threshold == second_threshold == 55
+    for left, right in (("train", "validation"), ("validation", "test")):
+        assert splits[left]["release_date"].max() < splits[right]["release_date"].min()
+    assert_frame_equal(splits["train"].sort_index(), changed["train"].sort_index())
+    assert set(splits["test"].index) == set(changed["test"].index)
 
-    train, test, threshold = split_movies(movies)
-    assert set(train.index).isdisjoint(test.index)
-    assert threshold == train["revenue"].median()
-    assert threshold != movies["revenue"].median()
-    assert test["high_revenue"].eq(1).all()
-    assert train["high_revenue"].eq(train["revenue"].gt(threshold)).all()
 
-
-def test_cleaning_filters_invalid_numeric_input_and_keeps_optional_missing_fields():
+def test_cleaning_filters_invalid_and_duplicates_without_vote_condition():
     valid = {
         "status": "Released",
         "release_date": "2025-01-01",
         "revenue": "30",
         "budget": "10",
         "runtime": "90",
-        "vote_count": "3",
         "genres": None,
     }
-    movies = clean_tmdb_data(pd.DataFrame([valid, {**valid, "budget": "inf"}]))
+    rows = [valid, {**valid, "budget": "inf"}, {**valid, "id": 2}, {**valid, "id": 2}]
+    movies = clean_tmdb_data(pd.DataFrame(rows))
     assert len(movies) == 1
     assert movies.iloc[0]["revenue"] == 30
     assert "high_revenue" not in movies
@@ -42,10 +50,18 @@ def test_pointer_returns_actionable_error(tmp_path):
         load_raw_data(pointer)
 
 
-def test_training_writes_metrics_and_tracks_a_local_run(tmp_path, monkeypatch):
-    import json
+def test_quality_gate_rejects_small_or_weak_candidates():
+    candidate = {"roc_auc": 0.81, "f1": 0.71}
+    dummy = {"roc_auc": 0.5}
+    assert all(quality_gate(Protocol(), 200, candidate, dummy).values())
+    assert not all(quality_gate(Protocol(), 99, candidate, dummy).values())
+    assert not all(
+        quality_gate(Protocol(), 200, {**candidate, "f1": 0}, dummy).values()
+    )
 
-    from src import train
+
+def test_training_writes_metrics_and_registers_a_local_model(tmp_path, monkeypatch):
+    from src import predict, registry, train
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
@@ -60,25 +76,51 @@ def test_training_writes_metrics_and_tracks_a_local_run(tmp_path, monkeypatch):
         [
             {
                 "status": "Released",
-                "release_date": "2025-01-01",
-                "revenue": index * 100,
-                "budget": index * 10,
-                "runtime": "90",
-                "vote_count": "3",
+                "release_date": f"2023-01-{index + 1:02d}",
+                "revenue": 1000 if index % 2 else 100,
+                "budget": 500 if index % 2 else 50,
+                "runtime": 90,
+                "keywords": "post-release tag",
+                "vote_average": 10 if index % 2 else 0,
             }
-            for index in range(1, 41)
+            for index in range(25)
         ]
     ).to_csv(data, index=False)
 
     models = tmp_path / "models"
-    train.train(data, models)
-
+    result = train.train(
+        data, models, protocol=Protocol(observed_through=date(2025, 1, 1))
+    )
     assert (models / "revenue_model.joblib").is_file()
     assert (models / "preprocessing.joblib").is_file()
     metadata = json.loads((models / "model_metadata.json").read_text())
-    assert metadata["train_rows"] == 32
-    assert metadata["test_rows"] == 8
-    assert "majority_baseline_accuracy" in metadata["metrics"]
-    runs = train.mlflow.search_runs(experiment_names=[train.EXPERIMENT_NAME])
-    assert len(runs) == 1
-    assert runs.iloc[0]["metrics.roc_auc"] == metadata["metrics"]["roc_auc"]
+    assert metadata == result
+    assert metadata["splits"]["train"]["rows"] == 15
+    assert metadata["splits"]["test"]["rows"] == 5
+    assert not metadata["quality_gate_passed"]
+    assert set(metadata["feature_inputs"]) == {"release_date", "budget", "runtime"}
+    assert set(metadata["test"]) == {"dummy_prior", "logistic", metadata["candidate"]}
+    client = train.mlflow.tracking.MlflowClient()
+    registered = client.get_model_version(train.MODEL_NAME, result["model_version"])
+    assert registered.run_id == metadata["run_id"]
+    assert registered.tags["quality_gate_passed"] == "false"
+    assert registered.aliases == []
+    with pytest.raises(ValueError, match="quality gate"):
+        registry.promote(client, train.MODEL_NAME, result["model_version"])
+
+    release_dir = tmp_path / "release"
+    release = registry.export(
+        client, train.MODEL_NAME, result["model_version"], release_dir
+    )
+    monkeypatch.setattr(predict, "MODELS_DIR", release_dir)
+    monkeypatch.setenv("MOVIE_MODEL_VERSION", release["version"])
+    monkeypatch.setenv("MOVIE_MANIFEST_SHA256", release["manifest_sha256"])
+    predict.load_runtime.cache_clear()
+    try:
+        assert predict.load_runtime().version == release["version"]
+        predict.load_runtime.cache_clear()
+        (release_dir / "preprocessing.joblib").write_bytes(b"corrupt")
+        with pytest.raises(ValueError, match="checksum mismatch"):
+            predict.load_runtime()
+    finally:
+        predict.load_runtime.cache_clear()

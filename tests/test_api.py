@@ -24,6 +24,22 @@ def test_predict_loads_real_artifacts(trained_artifacts):
     assert 0.5 <= data["high_revenue_probability"] <= 1
     assert data["feature_count"] == trained_artifacts[2].shape[1]
     assert data["target_definition"] == "test fixture"
+    assert data["model_version"] == "local-unregistered"
+
+
+def test_batch_readiness_and_metrics(trained_artifacts):
+    assert client.get("/livez").status_code == 200
+    assert client.get("/readyz").json()["model_version"] == "local-unregistered"
+    response = client.post("/predict/batch", json={"movies": [PAYLOAD, PAYLOAD]})
+    assert response.status_code == 200
+    assert response.json()[0] == response.json()[1]
+    assert (
+        client.post("/predict/batch", json={"movies": [PAYLOAD] * 65}).status_code
+        == 422
+    )
+    scrape = client.get("/metrics").text
+    assert 'movie_http_requests_total{route="/predict/batch",status="200"}' in scrape
+    assert 'movie_model_info{version="local-unregistered"} 1.0' in scrape
 
 
 @pytest.mark.parametrize(
@@ -48,3 +64,4 @@ def test_corrupt_artifacts_do_not_expose_exception(artifact_path):
     response = client.post("/predict", json=PAYLOAD)
     assert response.status_code == 500
     assert response.json() == {"detail": "Prediction failed."}
+    assert client.get("/readyz").status_code == 503

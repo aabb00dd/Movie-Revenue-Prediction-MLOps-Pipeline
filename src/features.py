@@ -207,11 +207,16 @@ def add_multi_hot_features(
         if source_column in source_df
         else pd.Series([frozenset()] * len(source_df), index=source_df.index)
     )
-    for category in categories:
-        feature_name = f"{prefix}_{slugify(category)}"
-        features[feature_name] = parsed.map(lambda values: int(category in values))
-
-    return features
+    encoded = pd.DataFrame(
+        {
+            f"{prefix}_{slugify(category)}": parsed.map(
+                lambda values: int(category in values)
+            )
+            for category in categories
+        },
+        index=source_df.index,
+    )
+    return pd.concat([features, encoded], axis=1)
 
 
 def add_single_value_one_hot_features(
@@ -465,6 +470,8 @@ def fit_transform_features(
 def transform_features(
     df: pd.DataFrame,
     artifacts_dir: str | Path = DEFAULT_ARTIFACTS_DIR,
+    *,
+    artifacts: dict[str, Any] | None = None,
 ) -> pd.DataFrame:
     """
     Transform new data using previously saved feature engineering artifacts.
@@ -485,7 +492,8 @@ def transform_features(
     Returns:
         Feature dataframe with the exact same columns used during training.
     """
-    artifacts = load_feature_artifacts(artifacts_dir)
+    if artifacts is None:
+        artifacts = load_feature_artifacts(artifacts_dir)
 
     base_df = create_base_feature_frame(df)
 

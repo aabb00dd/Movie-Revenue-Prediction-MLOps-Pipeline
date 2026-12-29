@@ -20,3 +20,10 @@ The upgrade starts at `a434743`, on `feature/production-mlops-platform`. The ori
 3. Run only the first unverified checkpoint. The intended order is chronological evaluation, model registry and API, local Kubernetes and monitoring, drift and load experiments, then Terraform and final CI.
 
 The Codex app-server allowance lookup returned no five-hour percentage. Preserve verified work in logical Git commits. Never start chargeable AWS resources without separate explicit approval.
+
+## Verified model and API milestone
+
+- Chronological evaluation, the pre-release allowlist, model quality gates, versioned registry export and FastAPI telemetry are implemented.
+- Two genuine publisher-snapshot training runs reproduced AUC 0.9537043 and F1 0.8161094. MLflow promoted versions 1 and 2, rolled back to version 1 and exported a checksum-pinned bundle. See `docs/model-evaluation.md` and `docs/evidence/evaluation.json`.
+- Fifteen pytest tests passed with the locked training group, including an actual SQLite registry and a failed checksum check. Ruff and mypy passed.
+- Resume with the Helm deployment, operational monitoring and experiments. AWS infrastructure requires static validation and separate permission for any paid execution.
