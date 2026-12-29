@@ -140,10 +140,20 @@ verify_grafana() {
   curl -fsS -u "reviewer:$graf_password" 'http://127.0.0.1:13000/api/search?tag=movie-revenue' | jq -e 'select(length==4)'
 }
 wait_for verify_grafana > "$artifacts/grafana-provisioned-dashboards.json"
+grafana_samples() {
+  curl -fsSG -u "reviewer:$graf_password" 'http://127.0.0.1:13000/api/datasources/proxy/uid/prometheus/api/v1/query' \
+    --data-urlencode "query=$1" | jq -e 'select(.status=="success" and (.data.result|length)>0)'
+}
+for metric in movie_model_info movie_model_quality_score kube_deployment_spec_replicas movie_http_requests_total; do
+  wait_for grafana_samples "$metric" > "$artifacts/grafana-$metric.json"
+done
 unset graf_password
 
-update --set autoscaling.enabled=false --set replicas=2
+update --set autoscaling.enabled=false --set replicas=2 --set model.image=movie-model:updated \
+  --set-string model.version=fixture-2 --set-string model.manifestSha256="${MOVIE_UPDATED_MANIFEST_SHA256:?Missing updated fixture manifest checksum}"
 app_rollout
+port_forward "$app_namespace" "svc/$app" 18082:8000
+wait_for curl -fsS http://127.0.0.1:18082/readyz | jq -e 'select(.model_version=="fixture-2")' > "$artifacts/updated-release.json"
 healthy_revision=$(helm history demo -n "$app_namespace" -o json | jq -r '.[-1].revision')
 update --set-string model.version=invalid --set-string rollout.maxUnavailable='100%'
 wait_for kubectl -n "$app_namespace" get pods -l app.kubernetes.io/name=movie-api --field-selector status.phase=Running -o name
@@ -158,6 +168,7 @@ wait_for alert MovieReplicasUnavailable > "$artifacts/alertmanager-unavailable.j
 app_rollout
 port_forward "$app_namespace" "svc/$app" 18081:8000
 wait_for curl -fsS http://127.0.0.1:18081/readyz > "$artifacts/rollback-ready.json"
+jq -e '.model_version == "fixture-2"' "$artifacts/rollback-ready.json" >/dev/null
 helm uninstall demo -n "$app_namespace" --wait --timeout 2m
 helm uninstall monitor -n "$monitor_namespace" --wait --timeout 3m
 helm list -A -o json > "$artifacts/helm-cleanup.json"

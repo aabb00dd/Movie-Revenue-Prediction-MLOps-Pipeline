@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-train = ["mlflow>=3.8,<4"]
+train = ["mlflow-skinny>=3.18,<4", "alembic>=1.15,<2", "sqlalchemy>=2,<3"]
 load = ["locust>=2.40,<3"]
 dev = [
     "httpx2>=2,<3",

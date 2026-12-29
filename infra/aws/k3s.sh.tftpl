@@ -9,5 +9,5 @@ disable: [traefik, servicelb]
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
 YAML
-curl --fail --silent --show-error --location https://get.k3s.io -o /var/tmp/movie-install-k3s.sh
+curl --fail --silent --show-error --location 'https://raw.githubusercontent.com/k3s-io/k3s/${version}/install.sh' -o /var/tmp/movie-install-k3s.sh
 INSTALL_K3S_VERSION='${version}' sh /var/tmp/movie-install-k3s.sh

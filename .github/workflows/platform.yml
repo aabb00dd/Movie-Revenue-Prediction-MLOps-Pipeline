@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: platform-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   terraform:
@@ -30,8 +30,6 @@ jobs:
   kind:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      UV_VERSION: 0.13.12
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,16 +44,21 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/movie-bundle"
           uv run --locked python -m tests.model_fixture "$RUNNER_TEMP/movie-bundle"
+          uv run --locked python -m tests.model_fixture "$RUNNER_TEMP/movie-bundle-v2" fixture-2
           docker build --tag movie-model:local -f deploy/model-bundle.Dockerfile "$RUNNER_TEMP/movie-bundle"
+          docker build --tag movie-model:updated -f deploy/model-bundle.Dockerfile "$RUNNER_TEMP/movie-bundle-v2"
           docker build --tag movie-api:local .
       - name: Create a local Kubernetes cluster
         run: |
           curl -fsSL https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          printf '%s  %s\n' 517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 "$RUNNER_TEMP/kind" | sha256sum --check
           chmod +x "$RUNNER_TEMP/kind"
           "$RUNNER_TEMP/kind" create cluster --name movie --wait 120s
-          "$RUNNER_TEMP/kind" load docker-image --name movie movie-model:local movie-api:local
+          "$RUNNER_TEMP/kind" load docker-image --name movie movie-model:local movie-model:updated movie-api:local
       - name: Exercise Helm, Prometheus, Grafana, Alertmanager, load and recovery
-        run: bash .github/scripts/kind-verify.sh "$RUNNER_TEMP/movie-platform"
+        run: |
+          export MOVIE_UPDATED_MANIFEST_SHA256=$(sha256sum "$RUNNER_TEMP/movie-bundle-v2/release_manifest.json" | cut -d ' ' -f 1)
+          bash .github/scripts/kind-verify.sh "$RUNNER_TEMP/movie-platform"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -27,3 +27,10 @@ The Codex app-server allowance lookup returned no five-hour percentage. Preserve
 - Two genuine publisher-snapshot training runs reproduced AUC 0.9537043 and F1 0.8161094. MLflow promoted versions 1 and 2, rolled back to version 1 and exported a checksum-pinned bundle. See `docs/model-evaluation.md` and `docs/evidence/evaluation.json`.
 - Fifteen pytest tests passed with the locked training group, including an actual SQLite registry and a failed checksum check. Ruff and mypy passed.
 - Resume with the Helm deployment, operational monitoring and experiments. AWS infrastructure requires static validation and separate permission for any paid execution.
+
+## Deployment checkpoint
+
+- The Helm chart, kube-prometheus-stack profile, provisioned Grafana dashboard definitions, Evidently replay and Terraform topology are implemented. The native API, real-model Locust run, historical drift, controlled budget shift and two mock Terraform plans produced evidence. See `docs/verification.md`.
+- PR #6 tracks the work. On resume, inspect its current head and Actions runs. Continue from the first failing step in `.github/workflows/platform.yml` or `.github/workflows/ci-cd.yml`; use the `movie-platform-evidence` artifact to preserve completed experiment results.
+- Recreate the optional workspace datasets and SQLite artifacts only if absent. For the genuine rerun use Kaggle version 442 and the checksum in `docs/model-evaluation.md`. The previous temporary paths were `/tmp/codex-swift/movie-mlops/data/version-442/` and `/tmp/codex-swift/movie-mlops/actual/`. The tracked JSON receipts are durable.
+- AWS credentials were unavailable for a live plan. Do not retry provisioning without verified access and explicit cost approval.
