@@ -1,0 +1,116 @@
+{
+  "workflow_run": 52523724591,
+  "head": "ced1ddfb70427910c86c54a31c15cbbc48e1a646",
+  "scope": "Real kind cluster on a GitHub-hosted runner with deterministic fixture models",
+  "scenarios": {
+    "one-replica": {
+      "Request Count": 2965.0,
+      "Failure Count": 0.0,
+      "Requests/s": 84.62747548205229,
+      "50%": 220.0,
+      "95%": 270.0,
+      "99%": 300.0,
+      "resource_snapshot": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6fms8   1000m        133Mi           ",
+        "movie-load                       110m         46Mi            "
+      ]
+    },
+    "three-replicas": {
+      "Request Count": 6077.0,
+      "Failure Count": 0.0,
+      "Requests/s": 173.4437648309481,
+      "50%": 110.0,
+      "95%": 170.0,
+      "99%": 210.0,
+      "resource_snapshot": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6fms8   964m         132Mi           ",
+        "demo-movie-api-d64d5b669-hjtjh   701m         129Mi           ",
+        "demo-movie-api-d64d5b669-zt5t4   970m         131Mi           ",
+        "movie-load                       268m         46Mi            "
+      ]
+    },
+    "autoscaler": {
+      "Request Count": 9340.0,
+      "Failure Count": 0.0,
+      "Requests/s": 81.33181921187865,
+      "50%": 520.0,
+      "95%": 670.0,
+      "99%": 910.0,
+      "resource_snapshot": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-hjtjh   701m         129Mi           ",
+        "demo-movie-api-d64d5b669-zt5t4   970m         131Mi           ",
+        "movie-load                       268m         46Mi            ",
+        "NAME                             CPU(cores)   MEMORY(bytes)   "
+      ]
+    }
+  },
+  "pod_replacement_elapsed_seconds": 6.52,
+  "hpa_timeline": [
+    {
+      "sample": 0,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 1,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 2,
+      "current": 1,
+      "desired": 4
+    },
+    {
+      "sample": 3,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 4,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 5,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 6,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 7,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 8,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 9,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 10,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 11,
+      "current": 4,
+      "desired": 4
+    }
+  ],
+  "prometheus_model_metric_verified": true,
+  "prometheus_labelled_metrics_verified": true,
+  "initial_job_limitation": "Alertmanager did not start because the inherited Watchdog route referenced an undefined receiver; this run reached the drift metrics scrape before stopping."
+}

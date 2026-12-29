@@ -40,6 +40,14 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --locked && uv --directory deploy/monitoring sync --locked
+      - name: Evaluate the rendered Prometheus alert rules
+        run: |
+          mkdir -p "$RUNNER_TEMP/movie-rules"
+          cp deploy/monitoring/alert-rules.test.yml "$RUNNER_TEMP/movie-rules/"
+          helm template demo deploy/helm/movie-api --show-only templates/monitoring.yaml --set monitoring.enabled=true | \
+            uv --directory deploy/monitoring run --locked python render_rule_test.py "$RUNNER_TEMP/movie-rules/movie-rules.yml"
+          docker run --rm --entrypoint /bin/promtool --workdir /rules \
+            -v "$RUNNER_TEMP/movie-rules:/rules:ro" prom/prometheus:v3.5.0 test rules alert-rules.test.yml
       - name: Build fixture and inference images
         run: |
           mkdir -p "$RUNNER_TEMP/movie-bundle"

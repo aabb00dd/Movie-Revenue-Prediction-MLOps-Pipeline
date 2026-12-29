@@ -12,6 +12,8 @@ cleanup() {
   for pid in "${forwards[@]}"; do kill "$pid" 2>/dev/null || true; done
   kubectl get pods,services -A -o wide > "$artifacts/final-cluster.txt" 2>&1 || true
   kubectl get events --all-namespaces --sort-by=.metadata.creationTimestamp > "$artifacts/cluster-events.txt" 2>&1 || true
+  kubectl -n "$monitor_namespace" logs -l app=kube-prometheus-stack-operator --tail=80 \
+    > "$artifacts/prometheus-operator.log" 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -47,6 +49,11 @@ kubectl -n "$monitor_namespace" create secret generic movie-grafana-admin \
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm upgrade --install monitor prometheus-community/kube-prometheus-stack --version 96.11.2 \
   -n "$monitor_namespace" -f deploy/monitoring/stack-values.yaml --wait --timeout 7m
+alertmanager_ready() {
+  kubectl -n "$monitor_namespace" get pods -l app.kubernetes.io/name=alertmanager -o json | \
+    jq -e 'any(.items[].status.conditions[]?; .type == "Ready" and .status == "True")' >/dev/null
+}
+wait_for alertmanager_ready
 kubectl -n "$monitor_namespace" apply -f deploy/monitoring/pushgateway.yaml
 python deploy/monitoring/dashboards.py --out "$artifacts/dashboard-definitions"
 kubectl -n "$monitor_namespace" create configmap movie-dashboards --from-file="$artifacts/dashboard-definitions"
@@ -93,6 +100,7 @@ kubectl -n "$app_namespace" get pods -o wide > "$artifacts/replaced-pods.txt"
 update --set autoscaling.enabled=true --set autoscaling.minReplicas=1 --set autoscaling.maxReplicas=4 \
   --set autoscaling.targetCPUUtilization=40
 app_rollout
+kubectl -n "$app_namespace" get deployment "$app" -o json | jq -e '.spec.replicas == 1' > "$artifacts/autoscaling-baseline.json"
 load autoscaler 115s 45 &
 load_pid=$!
 for _ in $(seq 1 12); do

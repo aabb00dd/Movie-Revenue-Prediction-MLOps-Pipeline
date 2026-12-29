@@ -22,6 +22,7 @@ alertmanager:
       group_wait: 0s
       group_interval: 30s
       repeat_interval: 4h
+      routes: []
     receivers:
       - name: portfolio-demo
 grafana:
@@ -35,8 +36,9 @@ grafana:
     dashboards:
       enabled: true
       searchNamespace: monitoring
+    datasources:
+      defaultDatasourceEnabled: true
   defaultDashboardsEnabled: false
-  defaultDatasourceEnabled: true
 kubeApiServer:
   enabled: false
 kubeEtcd:
