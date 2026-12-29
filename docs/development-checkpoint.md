@@ -1,0 +1,22 @@
+# MLOps upgrade checkpoint
+
+## Baseline and audit
+
+The upgrade starts at `a434743`, on `feature/production-mlops-platform`. The original course report, screenshots, tracked pointer archive, FastAPI interface and separate training dependencies are retained.
+
+| Existing component | Audit result | Upgrade priority |
+|---|---|---|
+| Revenue target | Existing code already computes the median from its random training partition. The original course evaluation used an earlier target and is historical. | Retain a training-only strict median, use distinct chronological train/validation/test dates, and measure multiple baseline models. |
+| Data and features | The ZIP contains a 134-byte pointer. Post-release vote count selects rows. Keywords and other current snapshot fields do not have archived pre-release timestamps. | Retrieve the versioned upstream CSV. Drop the vote selection and keywords from the new candidate. Document the inference cutoff and metadata limitations. |
+| Inference | Requests are validated and rejected inputs are redacted. The service loads separate joblib files and checks existence at health time. | Validate one immutable bundle, identify the loaded version, retain compatible response fields, and add batch, readiness and metrics. |
+| Models | The baseline tracks one experiment and stores separate files. The serving image is lean. | Add a registry-backed release path, quality gates, explicit model promotion and rollback. |
+| CI | The existing image smoke failed on the latest main run. The Docker interpreter is 3.15 while the package declares 3.12. | Match the supported interpreter, extend tests and inspect the hosted workflow after pushing. |
+| Operations | No Kubernetes chart, monitoring/drift stack, load harness or Terraform exists yet. | Deliver those after establishing the corrected ML evaluation and serving path. |
+
+## Resume here
+
+1. Review `git status --short --branch` and `git log -5 --oneline` in the Movie Revenue repository. Leave the course results intact.
+2. Recover the exact dataset by the instructions in the training documentation. Downloaded data and package caches can be recreated. Keep evaluation and deployment receipts under `docs/evidence/`.
+3. Run only the first unverified checkpoint. The intended order is chronological evaluation, model registry and API, local Kubernetes and monitoring, drift and load experiments, then Terraform and final CI.
+
+The Codex app-server allowance lookup returned no five-hour percentage. Preserve verified work in logical Git commits. Never start chargeable AWS resources without separate explicit approval.
