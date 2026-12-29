@@ -1,0 +1,53 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "movie.name" . }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "movie.selector" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.interval }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "movie.name" . }}
+spec:
+  groups:
+    - name: movie-revenue
+      rules:
+        - alert: MovieHighLatency
+          expr: histogram_quantile(0.95, sum by (le) (rate(movie_http_request_duration_seconds_bucket{route=~"/predict.*"}[2m]))) > 0.25
+          for: {{ .Values.monitoring.alertDuration }}
+          labels: {severity: warning, app: movie-api}
+          annotations: {summary: Movie prediction P95 latency is over 250 ms}
+        - alert: MovieServerErrors
+          expr: (sum(rate(movie_http_requests_total{route=~"/predict.*",status=~"5.."}[2m])) / clamp_min(sum(rate(movie_http_requests_total{route=~"/predict.*"}[2m])), 0.01)) > 0.05
+          for: {{ .Values.monitoring.alertDuration }}
+          labels: {severity: warning, app: movie-api}
+          annotations: {summary: Movie prediction server errors are over 5 percent}
+        - alert: MovieReplicasUnavailable
+          expr: kube_deployment_status_replicas_available{deployment={{ include "movie.name" . | quote }}} < kube_deployment_spec_replicas{deployment={{ include "movie.name" . | quote }}}
+          for: {{ .Values.monitoring.alertDuration }}
+          labels: {severity: warning, app: movie-api}
+          annotations: {summary: Movie API has fewer ready replicas than requested}
+        - alert: MovieResourceSaturation
+          expr: |
+            sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container="api",pod=~"{{ include "movie.name" . }}-.*"}[2m])) /
+              sum by (namespace, pod) (kube_pod_container_resource_limits{container="api",pod=~"{{ include "movie.name" . }}-.*",resource="cpu"}) > 0.85
+            or
+            sum by (namespace, pod) (container_memory_working_set_bytes{container="api",pod=~"{{ include "movie.name" . }}-.*"}) /
+              sum by (namespace, pod) (kube_pod_container_resource_limits{container="api",pod=~"{{ include "movie.name" . }}-.*",resource="memory"}) > 0.85
+          for: {{ .Values.monitoring.alertDuration }}
+          labels: {severity: warning, app: movie-api}
+          annotations: {summary: Movie API container exceeds 85 percent of a resource limit}
+        - alert: MovieFeatureDrift
+          expr: movie_drift_detected == 1 and on (job, instance) (time() - push_time_seconds < 3600)
+          for: {{ .Values.monitoring.alertDuration }}
+          labels: {severity: warning, app: movie-api}
+          annotations: {summary: Evidently detected a distribution change in the latest reporting window}
+{{- end }}

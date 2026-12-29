@@ -1,0 +1,144 @@
+{
+  "workflow_run": 52525891584,
+  "head": "c9e6c6c023f36bd8702fd6a517ae0ef9bc397184",
+  "scope": "Observed real kind cluster and generated fixture workload on an ephemeral GitHub-hosted runner",
+  "load_scopes": {
+    "one-replica": {
+      "Request Count": 3195.0,
+      "Failure Count": 0.0,
+      "Requests/s": 91.4985240907388,
+      "50%": 200.0,
+      "95%": 250.0,
+      "99%": 270.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-jt897   956m         133Mi           ",
+        "movie-load                       113m         46Mi            "
+      ]
+    },
+    "three-replicas": {
+      "Request Count": 6538.0,
+      "Failure Count": 0.0,
+      "Requests/s": 186.57095972708882,
+      "50%": 99.0,
+      "95%": 150.0,
+      "99%": 180.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-6fkgk   816m         130Mi           ",
+        "demo-movie-api-d64d5b669-888kl   956m         131Mi           ",
+        "demo-movie-api-d64d5b669-jt897   958m         132Mi           ",
+        "movie-load                       272m         46Mi            "
+      ]
+    },
+    "autoscaler": {
+      "Request Count": 9893.0,
+      "Failure Count": 0.0,
+      "Requests/s": 86.26093213796143,
+      "50%": 490.0,
+      "95%": 600.0,
+      "99%": 890.0,
+      "resource_sample": [
+        "NAME                             CPU(cores)   MEMORY(bytes)   ",
+        "demo-movie-api-d64d5b669-888kl   956m         131Mi           ",
+        "demo-movie-api-d64d5b669-jt897   958m         132Mi           ",
+        "movie-load                       272m         46Mi            ",
+        "NAME                             CPU(cores)   MEMORY(bytes)   "
+      ]
+    }
+  },
+  "hpa_timeline": [
+    {
+      "sample": 0,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 1,
+      "current": null,
+      "desired": 0
+    },
+    {
+      "sample": 2,
+      "current": 1,
+      "desired": 4
+    },
+    {
+      "sample": 3,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 4,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 5,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 6,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 7,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 8,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 9,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 10,
+      "current": 4,
+      "desired": 4
+    },
+    {
+      "sample": 11,
+      "current": 4,
+      "desired": 4
+    }
+  ],
+  "pod_replacement_elapsed_seconds": 6.5,
+  "invalid_rollout_reached_readiness": false,
+  "helm_rollback_elapsed_seconds": 16.17,
+  "restored_readiness": {
+    "status": "healthy",
+    "model_version": "fixture-2"
+  },
+  "updated_readiness": {
+    "status": "healthy",
+    "model_version": "fixture-2"
+  },
+  "grafana_dashboard_uids": [
+    "movie-api",
+    "movie-kube",
+    "movie-ml",
+    "movie-quality"
+  ],
+  "grafana_metrics_verified": [
+    "movie_http_requests_total",
+    "movie_model_info",
+    "movie_model_quality_score",
+    "kube_deployment_spec_replicas"
+  ],
+  "alertmanager_active_alerts": {
+    "drift": [
+      "MovieFeatureDrift"
+    ],
+    "unavailable": [
+      "MovieReplicasUnavailable"
+    ]
+  },
+  "cleanup": "Application chart uninstalled and the disposable kind cluster deleted. The monitoring-only Helm uninstall timed out on custom resource finalizers in this run."
+}

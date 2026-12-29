@@ -1,0 +1,200 @@
+{
+  "model_type": "XGBClassifier",
+  "target_definition": "Revenue strictly above the median revenue of the cleaned training split",
+  "decision_probability": 0.5,
+  "created_at": "2026-12-29T12:36:03+00:00",
+  "source": {
+    "filename": "TMDB_movie_dataset_v11.csv",
+    "sha256": "be7a14224d9e0a4aba285ce0b9ab6bf2317afac3572aaf845e94daeef69bf524",
+    "source_rows": 1156441,
+    "eligible_before_label_lag": 11674,
+    "excluded_by_label_lag": 214,
+    "observed_through": "2025-01-04",
+    "observed_through_inferred": false,
+    "mature_through": "2024-01-05"
+  },
+  "protocol": {
+    "observed_through": "2025-01-04",
+    "label_lag_days": 365,
+    "min_test_rows": 100,
+    "min_test_auc": 0.7,
+    "min_test_f1": 0.55,
+    "min_auc_gain_over_dummy": 0.05
+  },
+  "random_seed": 42,
+  "candidate": "xgb_depth6",
+  "feature_count": 279,
+  "feature_inputs": [
+    "budget",
+    "runtime",
+    "release_date",
+    "adult",
+    "original_language",
+    "genres",
+    "production_companies",
+    "spoken_languages",
+    "production_countries"
+  ],
+  "revenue_median_threshold": 12534817.0,
+  "splits": {
+    "train": {
+      "rows": 6875,
+      "high_revenue_rows": 3437,
+      "first_release": "1898-03-10",
+      "last_release": "2011-10-03"
+    },
+    "validation": {
+      "rows": 2293,
+      "high_revenue_rows": 1013,
+      "first_release": "2011-10-06",
+      "last_release": "2017-10-06"
+    },
+    "test": {
+      "rows": 2292,
+      "high_revenue_rows": 661,
+      "first_release": "2017-10-07",
+      "last_release": "2024-01-05"
+    }
+  },
+  "validation": {
+    "dummy_prior": {
+      "accuracy": 0.5582206716092455,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5
+    },
+    "logistic": {
+      "accuracy": 0.8216310510248582,
+      "precision": 0.8408577878103838,
+      "recall": 0.7354392892398816,
+      "f1": 0.784623486045287,
+      "roc_auc": 0.8942119632280354
+    },
+    "xgb_depth3": {
+      "accuracy": 0.8351504579153947,
+      "precision": 0.8454842219804135,
+      "recall": 0.7670286278381047,
+      "f1": 0.8043478260869565,
+      "roc_auc": 0.9226065060463968
+    },
+    "xgb_depth6": {
+      "accuracy": 0.8399476668120366,
+      "precision": 0.8533916849015317,
+      "recall": 0.769990128331688,
+      "f1": 0.809548521017125,
+      "roc_auc": 0.9260585050592299
+    }
+  },
+  "test": {
+    "dummy_prior": {
+      "accuracy": 0.7116055846422339,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5
+    },
+    "logistic": {
+      "accuracy": 0.8695462478184991,
+      "precision": 0.7600574712643678,
+      "recall": 0.800302571860817,
+      "f1": 0.7796610169491526,
+      "roc_auc": 0.9319306069710257
+    },
+    "xgb_depth6": {
+      "accuracy": 0.8944153577661431,
+      "precision": 0.8198473282442749,
+      "recall": 0.8124054462934948,
+      "f1": 0.8161094224924013,
+      "roc_auc": 0.9537042791378464
+    }
+  },
+  "quality_checks": {
+    "minimum_test_rows": true,
+    "minimum_test_auc": true,
+    "minimum_test_f1": true,
+    "outperforms_dummy_auc": true
+  },
+  "quality_gate_passed": true,
+  "model_parameters": {
+    "objective": "binary:logistic",
+    "base_score": null,
+    "booster": null,
+    "callbacks": null,
+    "colsample_bylevel": null,
+    "colsample_bynode": null,
+    "colsample_bytree": 0.8,
+    "device": null,
+    "early_stopping_rounds": null,
+    "enable_categorical": true,
+    "eval_metric": "logloss",
+    "feature_types": null,
+    "feature_weights": null,
+    "gamma": null,
+    "grow_policy": null,
+    "importance_type": null,
+    "interaction_constraints": null,
+    "learning_rate": 0.05,
+    "max_bin": null,
+    "max_cat_threshold": null,
+    "max_cat_to_onehot": null,
+    "max_delta_step": null,
+    "max_depth": 6,
+    "max_leaves": null,
+    "min_child_weight": null,
+    "monotone_constraints": null,
+    "multi_strategy": null,
+    "n_estimators": 300,
+    "n_jobs": 2,
+    "num_parallel_tree": null,
+    "random_state": 42,
+    "reg_alpha": null,
+    "reg_lambda": null,
+    "sampling_method": null,
+    "scale_pos_weight": null,
+    "subsample": 0.8,
+    "tree_method": null,
+    "validate_parameters": null,
+    "verbosity": null
+  },
+  "run_id": "687cfd1ee34b4b239d5bb248b363f20b",
+  "registered_model": "movie-revenue",
+  "model_version": "2",
+  "dataset_publisher": "asaniczka/tmdb-movies-dataset-2023-930k-movies",
+  "kaggle_version": 442,
+  "exact_match_with_archived_pointer": false,
+  "reproducible_fields": [
+    "source",
+    "splits",
+    "revenue_median_threshold",
+    "validation",
+    "test",
+    "quality_checks"
+  ],
+  "registry_operations": {
+    "promote-1": {
+      "name": "movie-revenue",
+      "champion": "1",
+      "previous": null,
+      "rollback": false
+    },
+    "promote-2": {
+      "name": "movie-revenue",
+      "champion": "2",
+      "previous": "1",
+      "rollback": false
+    },
+    "rollback": {
+      "name": "movie-revenue",
+      "champion": "1",
+      "previous": "2",
+      "rollback": true
+    },
+    "export": {
+      "name": "movie-revenue",
+      "version": "1",
+      "manifest_sha256": "48ac080170414990ed212c9eab309279a5ba3fbb1dba2bd44ee8466c7ef7940f",
+      "quality_gate_passed": true
+    }
+  }
+}

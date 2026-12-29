@@ -1,0 +1,29 @@
+{
+  "verification": "Live Uvicorn HTTP API using registry-exported version 1",
+  "liveness": {
+    "status": "alive"
+  },
+  "readiness": {
+    "status": "healthy",
+    "model_version": "1"
+  },
+  "request": {
+    "budget": 50000000,
+    "runtime": 120,
+    "release_date": "2024-01-05",
+    "genres": [
+      "action"
+    ]
+  },
+  "single": {
+    "prediction": "high_revenue",
+    "prediction_class": 1,
+    "high_revenue_probability": 0.900145411491394,
+    "target_definition": "Revenue strictly above the median revenue of the cleaned training split",
+    "model": "XGBoost",
+    "feature_count": 279,
+    "model_version": "1"
+  },
+  "batch_matches_single": true,
+  "prometheus_exposition_verified": true
+}

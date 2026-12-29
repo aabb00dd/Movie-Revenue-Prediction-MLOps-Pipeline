@@ -1,0 +1,40 @@
+name: Publish a temporary AWS demo image
+
+on:
+  workflow_dispatch:
+    inputs:
+      approved:
+        description: I approved the temporary AWS demo and the ECR cost
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.approved
+    runs-on: ubuntu-latest
+    environment: aws-demo
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUBLISHER_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 900
+      - uses: aws-actions/amazon-ecr-login@v2
+      - name: Publish immutable image and report its digest
+        env:
+          ECR_REPOSITORY: ${{ vars.AWS_ECR_REPOSITORY }}
+        run: |
+          image="$ECR_REPOSITORY:sha-$GITHUB_SHA"
+          docker build --tag "$image" .
+          docker push "$image"
+          docker inspect --format='{{join .RepoDigests "\n"}}' "$image"

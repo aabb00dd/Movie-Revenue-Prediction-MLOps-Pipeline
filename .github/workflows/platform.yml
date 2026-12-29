@@ -1,0 +1,85 @@
+name: Kubernetes and Terraform verification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.13.5
+      - run: terraform -chdir=infra/aws fmt -check -recursive
+      - run: terraform -chdir=infra/aws init -backend=false -input=false
+      - run: terraform -chdir=infra/aws validate
+      - run: terraform -chdir=infra/aws test
+
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.12"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked && uv --directory deploy/monitoring sync --locked
+      - name: Validate the AWS S3 Helm profile
+        run: |
+          helm lint deploy/helm/movie-api --set model.source=s3 \
+            --set model.s3Uri=s3://movie-fixture/releases/1 --set-string model.version=1 \
+            --set-string model.manifestSha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      - name: Evaluate the rendered Prometheus alert rules
+        run: |
+          mkdir -p "$RUNNER_TEMP/movie-rules"
+          cp deploy/monitoring/alert-rules.test.yml "$RUNNER_TEMP/movie-rules/"
+          helm template demo deploy/helm/movie-api --show-only templates/monitoring.yaml --set monitoring.enabled=true | \
+            uv --directory deploy/monitoring run --locked python render_rule_test.py "$RUNNER_TEMP/movie-rules/movie-rules.yml"
+          docker run --rm --entrypoint /bin/promtool --workdir /rules \
+            -v "$RUNNER_TEMP/movie-rules:/rules:ro" prom/prometheus:v3.5.0 test rules alert-rules.test.yml
+      - name: Build fixture and inference images
+        run: |
+          mkdir -p "$RUNNER_TEMP/movie-bundle"
+          uv run --locked python -m tests.model_fixture "$RUNNER_TEMP/movie-bundle"
+          uv run --locked python -m tests.model_fixture "$RUNNER_TEMP/movie-bundle-v2" fixture-2
+          docker build --tag movie-model:local -f deploy/model-bundle.Dockerfile "$RUNNER_TEMP/movie-bundle"
+          docker build --tag movie-model:updated -f deploy/model-bundle.Dockerfile "$RUNNER_TEMP/movie-bundle-v2"
+          docker build --tag movie-api:local .
+      - name: Create a local Kubernetes cluster
+        run: |
+          curl -fsSL https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          printf '%s  %s\n' 517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 "$RUNNER_TEMP/kind" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/kind"
+          "$RUNNER_TEMP/kind" create cluster --name movie --wait 120s
+          "$RUNNER_TEMP/kind" load docker-image --name movie movie-model:local movie-model:updated movie-api:local
+      - name: Exercise Helm, Prometheus, Grafana, Alertmanager, load and recovery
+        run: |
+          export MOVIE_UPDATED_MANIFEST_SHA256=$(sha256sum "$RUNNER_TEMP/movie-bundle-v2/release_manifest.json" | cut -d ' ' -f 1)
+          bash .github/scripts/kind-verify.sh "$RUNNER_TEMP/movie-platform"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: movie-platform-evidence
+          path: ${{ runner.temp }}/movie-platform
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove the disposable cluster
+        if: always()
+        run: |
+          if [ -x "$RUNNER_TEMP/kind" ]; then "$RUNNER_TEMP/kind" delete cluster --name movie; fi

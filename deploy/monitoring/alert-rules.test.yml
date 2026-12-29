@@ -1,0 +1,74 @@
+rule_files: [movie-rules.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: current metric samples produce all expected alerts
+    interval: 15s
+    input_series:
+      - series: 'movie_http_request_duration_seconds_bucket{route="/predict",le="0.1"}'
+        values: '0+1x20'
+      - series: 'movie_http_request_duration_seconds_bucket{route="/predict",le="0.25"}'
+        values: '0+2x20'
+      - series: 'movie_http_request_duration_seconds_bucket{route="/predict",le="0.5"}'
+        values: '0+9x20'
+      - series: 'movie_http_request_duration_seconds_bucket{route="/predict",le="+Inf"}'
+        values: '0+10x20'
+      - series: 'movie_http_requests_total{route="/predict",status="200"}'
+        values: '0+8x20'
+      - series: 'movie_http_requests_total{route="/predict",status="503"}'
+        values: '0+2x20'
+      - series: 'kube_deployment_status_replicas_available{namespace="movie",deployment="demo-movie-api"}'
+        values: '1x20'
+      - series: 'kube_deployment_spec_replicas{namespace="movie",deployment="demo-movie-api"}'
+        values: '2x20'
+      - series: 'container_cpu_usage_seconds_total{namespace="movie",pod="demo-movie-api-1",container="api"}'
+        values: '0+14x20'
+      - series: 'kube_pod_container_resource_limits{namespace="movie",pod="demo-movie-api-1",container="api",resource="cpu"}'
+        values: '1x20'
+      - series: 'container_memory_working_set_bytes{namespace="movie",pod="demo-movie-api-2",container="api"}'
+        values: '92x20'
+      - series: 'kube_pod_container_resource_limits{namespace="movie",pod="demo-movie-api-2",container="api",resource="memory"}'
+        values: '100x20'
+      - series: 'movie_drift_detected{job="movie-drift",instance="gateway"}'
+        values: '1x20'
+      - series: 'push_time_seconds{job="movie-drift",instance="gateway"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MovieHighLatency
+        exp_alerts:
+          - exp_labels: {severity: warning, app: movie-api}
+            exp_annotations: {summary: Movie prediction P95 latency is over 250 ms}
+      - eval_time: 3m
+        alertname: MovieServerErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, app: movie-api}
+            exp_annotations: {summary: Movie prediction server errors are over 5 percent}
+      - eval_time: 3m
+        alertname: MovieReplicasUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning, app: movie-api, namespace: movie, deployment: demo-movie-api}
+            exp_annotations: {summary: Movie API has fewer ready replicas than requested}
+      - eval_time: 4m30s
+        alertname: MovieResourceSaturation
+        exp_alerts:
+          - exp_labels: {severity: warning, app: movie-api, namespace: movie, pod: demo-movie-api-1}
+            exp_annotations: {summary: Movie API container exceeds 85 percent of a resource limit}
+          - exp_labels: {severity: warning, app: movie-api, namespace: movie, pod: demo-movie-api-2}
+            exp_annotations: {summary: Movie API container exceeds 85 percent of a resource limit}
+      - eval_time: 3m
+        alertname: MovieFeatureDrift
+        exp_alerts:
+          - exp_labels: {severity: warning, app: movie-api, job: movie-drift, instance: gateway}
+            exp_annotations: {summary: Evidently detected a distribution change in the latest reporting window}
+  - name: old gateway pushes do not continue a stale drift alert
+    interval: 1m
+    input_series:
+      - series: 'movie_drift_detected{job="movie-drift",instance="gateway"}'
+        values: '1x130'
+      - series: 'push_time_seconds{job="movie-drift",instance="gateway"}'
+        values: '0x130'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: MovieFeatureDrift
+        exp_alerts: []

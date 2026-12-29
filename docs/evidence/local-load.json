@@ -1,0 +1,32 @@
+{
+  "scope": "Single native Uvicorn process with the genuine registered version 1 on loopback",
+  "load_users": 15,
+  "spawn_rate_per_second": 5,
+  "duration_seconds": 35,
+  "mixed_workload_stats_ms": {
+    "/predict": {
+      "Request Count": 368.0,
+      "Failure Count": 0.0,
+      "Requests/s": 10.55641526348083,
+      "50%": 1000.0,
+      "95%": 1400.0,
+      "99%": 1700.0
+    },
+    "/predict/batch": {
+      "Request Count": 107.0,
+      "Failure Count": 0.0,
+      "Requests/s": 3.0693924815012195,
+      "50%": 1000.0,
+      "95%": 1400.0,
+      "99%": 1600.0
+    },
+    "Aggregated": {
+      "Request Count": 475.0,
+      "Failure Count": 0.0,
+      "Requests/s": 13.62580774498205,
+      "50%": 1000.0,
+      "95%": 1400.0,
+      "99%": 1700.0
+    }
+  }
+}

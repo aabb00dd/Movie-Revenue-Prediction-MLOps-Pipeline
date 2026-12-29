@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: movie-pushgateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: movie-pushgateway}
+  template:
+    metadata:
+      labels: {app: movie-pushgateway}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gateway
+          image: prom/pushgateway:v1.11.2
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: http, containerPort: 9091}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: http}
+          resources:
+            requests: {cpu: 10m, memory: 24Mi}
+            limits: {cpu: 150m, memory: 96Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: movie-pushgateway
+spec:
+  type: ClusterIP
+  selector: {app: movie-pushgateway}
+  ports:
+    - {name: http, port: 9091, targetPort: http}

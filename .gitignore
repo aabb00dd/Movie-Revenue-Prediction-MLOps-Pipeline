@@ -33,3 +33,14 @@ Thumbs.db
 htmlcov/
 models/
 mlartifacts/
+
+# Release downloads, local telemetry and infrastructure state
+.cache/
+.mlflow/
+mlflow.db*
+reports/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+*.auto.tfvars.json
