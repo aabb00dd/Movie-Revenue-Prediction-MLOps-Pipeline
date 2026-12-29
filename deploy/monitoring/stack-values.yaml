@@ -1,0 +1,49 @@
+defaultRules:
+  create: false
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 1d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    additionalScrapeConfigs:
+      - job_name: movie-monitor-pushgateway
+        honor_labels: true
+        static_configs:
+          - targets: [movie-pushgateway.monitoring.svc:9091]
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 2m
+    route:
+      receiver: portfolio-demo
+      group_by: [alertname, namespace]
+      group_wait: 0s
+      group_interval: 30s
+      repeat_interval: 4h
+    receivers:
+      - name: portfolio-demo
+grafana:
+  admin:
+    existingSecret: movie-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: ClusterIP
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+  defaultDashboardsEnabled: false
+  defaultDatasourceEnabled: true
+kubeApiServer:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false

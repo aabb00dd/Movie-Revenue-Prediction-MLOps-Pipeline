@@ -12,10 +12,10 @@ from tests.model_fixture import PAYLOAD
 def check_container(base_url: str) -> None:
     for attempt in range(30):
         try:
-            with urlopen(f"{base_url}/health", timeout=2) as response:
+            with urlopen(f"{base_url}/readyz", timeout=2) as response:
                 assert json.load(response)["status"] == "healthy"
             break
-        except (URLError, TimeoutError):
+        except (URLError, TimeoutError, ConnectionError):
             if attempt == 29:
                 raise
             time.sleep(1)

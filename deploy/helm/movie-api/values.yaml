@@ -1,0 +1,37 @@
+image:
+  repository: movie-api
+  tag: local
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+replicas: 2
+progressDeadlineSeconds: 120
+rollout:
+  maxUnavailable: 0
+model:
+  source: image
+  image: movie-model:local
+  pullPolicy: IfNotPresent
+  version: ""
+  manifestSha256: ""
+  s3Uri: ""
+  s3Image: public.ecr.aws/aws-cli/aws-cli:2.31.22
+  region: us-east-1
+resources:
+  requests:
+    cpu: 100m
+    memory: 220Mi
+  limits:
+    cpu: "1"
+    memory: 480Mi
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilization: 60
+monitoring:
+  enabled: false
+  namespace: monitoring
+  interval: 15s
+  alertDuration: 2m
+networkPolicy:
+  enabled: true

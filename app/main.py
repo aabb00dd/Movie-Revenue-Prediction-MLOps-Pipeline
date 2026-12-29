@@ -140,7 +140,13 @@ async def validation_error(
         status_code=422,
         content={
             "detail": [
-                {"loc": item["loc"], "msg": item["msg"], "type": item["type"]}
+                {
+                    "loc": ("body",)
+                    if item["type"] == "extra_forbidden"
+                    else item["loc"],
+                    "msg": item["msg"],
+                    "type": item["type"],
+                }
                 for item in error.errors()
             ]
         },

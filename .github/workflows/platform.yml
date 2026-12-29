@@ -1,0 +1,69 @@
+name: Kubernetes and Terraform verification
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.13.5
+      - run: terraform -chdir=infra/aws fmt -check -recursive
+      - run: terraform -chdir=infra/aws init -backend=false -input=false
+      - run: terraform -chdir=infra/aws validate
+      - run: terraform -chdir=infra/aws test
+
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      UV_VERSION: 0.13.12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.12"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked && uv --directory deploy/monitoring sync --locked
+      - name: Build fixture and inference images
+        run: |
+          mkdir -p "$RUNNER_TEMP/movie-bundle"
+          uv run --locked python -m tests.model_fixture "$RUNNER_TEMP/movie-bundle"
+          docker build --tag movie-model:local -f deploy/model-bundle.Dockerfile "$RUNNER_TEMP/movie-bundle"
+          docker build --tag movie-api:local .
+      - name: Create a local Kubernetes cluster
+        run: |
+          curl -fsSL https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-amd64 -o "$RUNNER_TEMP/kind"
+          chmod +x "$RUNNER_TEMP/kind"
+          "$RUNNER_TEMP/kind" create cluster --name movie --wait 120s
+          "$RUNNER_TEMP/kind" load docker-image --name movie movie-model:local movie-api:local
+      - name: Exercise Helm, Prometheus, Grafana, Alertmanager, load and recovery
+        run: bash .github/scripts/kind-verify.sh "$RUNNER_TEMP/movie-platform"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: movie-platform-evidence
+          path: ${{ runner.temp }}/movie-platform
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove the disposable cluster
+        if: always()
+        run: |
+          if [ -x "$RUNNER_TEMP/kind" ]; then "$RUNNER_TEMP/kind" delete cluster --name movie; fi

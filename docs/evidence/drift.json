@@ -1,0 +1,92 @@
+{
+  "historical_current_window": {
+    "method": "Evidently two-sample Kolmogorov-Smirnov",
+    "significance": 0.01,
+    "drift_share_threshold": 0.3333333333333333,
+    "baseline_rows": 1500,
+    "current_rows": 1500,
+    "feature_results": {
+      "budget": {
+        "p_value": 4.512348913685553E-122,
+        "detected": true
+      },
+      "runtime": {
+        "p_value": 1.0159804443345382E-89,
+        "detected": true
+      },
+      "release_year": {
+        "p_value": 0.0,
+        "detected": true
+      }
+    },
+    "reference_missing": {
+      "budget": 0,
+      "runtime": 0,
+      "release_year": 0
+    },
+    "current_missing": {
+      "budget": 0,
+      "runtime": 0,
+      "release_year": 0
+    },
+    "drift_share": 1.0,
+    "drift_detected": true,
+    "input_scope": "unmodified replay",
+    "observed_at": "2026-12-29T12:45:26+00:00",
+    "labelled_replay": {
+      "rows": 1500,
+      "metrics": {
+        "roc_auc": 0.953788844314809,
+        "f1": 0.8155784650630011,
+        "precision": 0.8259860788863109,
+        "recall": 0.8054298642533937
+      },
+      "model_version": "1"
+    }
+  },
+  "intentional_budget_shift": {
+    "method": "Evidently two-sample Kolmogorov-Smirnov",
+    "significance": 0.01,
+    "drift_share_threshold": 0.3333333333333333,
+    "baseline_rows": 1500,
+    "current_rows": 1500,
+    "feature_results": {
+      "budget": {
+        "p_value": 1.3051118537826868E-98,
+        "detected": true
+      },
+      "runtime": {
+        "p_value": 1.0159804443345382E-89,
+        "detected": true
+      },
+      "release_year": {
+        "p_value": 0.0,
+        "detected": true
+      }
+    },
+    "reference_missing": {
+      "budget": 0,
+      "runtime": 0,
+      "release_year": 0
+    },
+    "current_missing": {
+      "budget": 0,
+      "runtime": 0,
+      "release_year": 0
+    },
+    "drift_share": 1.0,
+    "drift_detected": true,
+    "input_scope": "simulated budget shift x30",
+    "observed_at": "2026-12-29T12:45:30+00:00",
+    "labelled_replay": {
+      "rows": 1500,
+      "metrics": {
+        "roc_auc": 0.953788844314809,
+        "f1": 0.8155784650630011,
+        "precision": 0.8259860788863109,
+        "recall": 0.8054298642533937
+      },
+      "model_version": "1"
+    }
+  }
+}
