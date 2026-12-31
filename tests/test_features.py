@@ -1,6 +1,10 @@
 from pandas.testing import assert_frame_equal
 
-from src.features import transform_features
+from src.features import parse_multi_value_cell, transform_features
+
+
+def test_parse_multi_value_cell_extracts_a_single_mapping():
+    assert parse_multi_value_cell('{"name": "Drama"}') == ["drama"]
 
 
 def test_train_and_inference_transforms_match(trained_artifacts):

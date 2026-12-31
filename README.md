@@ -77,6 +77,10 @@ Grafana comparing the incumbent and candidate on the later labelled holdout. The
 
 ![Grafana panels for ROC-AUC, F1, precision, recall and labelled cohort size](docs/screenshots/grafana-labelled-quality.png)
 
+## Known limitations
+
+Training uses vendor snapshots with incomplete revenue disclosure and potentially revised metadata; its chronological split and 365-day label-maturity rule do not establish historical feature availability. The model predicts a relative nominal-revenue tier only for films with usable budget and gross, not revenue in dollars or profit. Later-label quality results have few positive examples and are sensitive to individual films. Kubernetes measurements apply only to the documented fixture and environment. AWS deployment is owner-reported; its live configuration, inference, cleanup, and final cost are unverified.
+
 ## Development
 
 ```sh

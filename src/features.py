@@ -117,6 +117,9 @@ def parse_multi_value_cell(value: Any) -> list[str]:
         else:
             parsed_items = re.split(r"[,|;]", value_str)
 
+    if isinstance(parsed_items, dict):
+        parsed_items = [parsed_items]
+
     cleaned_items: list[str] = []
 
     for item in parsed_items:

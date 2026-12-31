@@ -6,7 +6,7 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 from src.data import clean_tmdb_data, load_raw_data
-from src.train import Protocol, quality_gate, split_movies
+from src.train import Protocol, prepare_splits, quality_gate, split_movies
 
 
 def test_future_revenue_does_not_define_target_or_move_date_boundary():
@@ -48,6 +48,11 @@ def test_pointer_returns_actionable_error(tmp_path):
     pointer.write_text("version https://git-lfs.github.com/spec/v1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Git LFS pointer"):
         load_raw_data(pointer)
+
+
+def test_training_rejects_future_observation_date(tmp_path):
+    with pytest.raises(ValueError, match="observation date cannot be in the future"):
+        prepare_splits(tmp_path / "not-needed.csv", Protocol(observed_through=date.max))
 
 
 def test_quality_gate_rejects_small_or_weak_candidates():
