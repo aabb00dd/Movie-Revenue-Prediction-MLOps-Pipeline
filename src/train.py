@@ -148,6 +148,11 @@ def quality_gate(
 def prepare_splits(
     data_path: Path, protocol: Protocol, incumbent: Incumbent | None = None
 ):
+    if (
+        protocol.observed_through is not None
+        and protocol.observed_through > date.today()
+    ):
+        raise ValueError("The observation date cannot be in the future.")
     with data_path.open("rb") as stream:
         sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
     if incumbent is not None:
