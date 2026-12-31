@@ -2,13 +2,14 @@
 
 ## Recommended next version: 1.0.1
 
-This is a recommended patch release. It hardens existing input and training validation without changing the prediction API or model format.
+This is a recommended patch release. It hardens existing input and training validation and pins workflow actions to immutable commits without changing the prediction API or model format.
 
 ### Changes
 
 - Parse a single TMDB category mapping as one category value rather than treating its keys as separate categories.
 - Reject an explicitly supplied training observation date later than the current date.
 - Add regression tests for both validation behaviors.
+- Pin third-party GitHub Actions to immutable commit SHAs while retaining release tags in comments for Dependabot updates.
 - Preserve the existing copyright attribution and add `aabb00dd` for 2026.
 - Document measured project results, architecture, reproducibility, deployment, and known limitations in the README.
 
