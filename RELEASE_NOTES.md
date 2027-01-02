@@ -1,8 +1,10 @@
 # Release notes
 
-## Recommended next version: 1.0.1
+## Published release: v1.0.1
 
-This is a recommended patch release. It hardens existing input and training validation and pins workflow actions to immutable commits without changing the prediction API or model format.
+[v1.0.1](https://github.com/aabb00dd/Movie-Revenue-Prediction-MLOps-Pipeline/releases/tag/v1.0.1) is the published patch release. It hardens existing input and training validation and pins workflow actions to immutable commits without changing the prediction API or model format.
+
+The published tag retains its original package metadata (1.0.0). This follow-up aligns the source package and lockfile on main with the existing release number, without moving the tag, creating a release, or changing dependencies. The FastAPI/OpenAPI version and Helm appVersion (2.0.0), Helm chart version (0.1.0), and model registry versions are independent and remain unchanged.
 
 ### Changes
 
@@ -29,7 +31,7 @@ terraform -chdir=infra/aws validate
 terraform -chdir=infra/aws test
 ```
 
-Local verification for this change: all 18 pytest tests passed; Ruff lint and format checks and mypy passed; Helm lint passed. Terraform was unavailable locally. The latest pull-request Actions runs require action and exposed no jobs or logs, so hosted CI results are not claimed. CI additionally audits locked dependencies, builds and smoke-tests the container, scans the image, analyzes Python with CodeQL, and validates the Helm/Kubernetes platform workflow. Results depend on the runner and the configured AWS credentials; no AWS resources are required by the local verification commands.
+Local verification for this change: all 18 pytest tests passed; Ruff lint and format checks and mypy passed; Helm lint passed. Terraform was unavailable locally. Subsequent [main-branch CI](https://github.com/aabb00dd/Movie-Revenue-Prediction-MLOps-Pipeline/actions/runs/53308299174) passed before the version-alignment change. Verify the alignment through its own pull-request checks. CI additionally audits locked dependencies, builds and smoke-tests the container, scans the image, analyzes Python with CodeQL, and validates the Helm/Kubernetes platform workflow. Results depend on the runner and the configured AWS credentials; no AWS resources are required by the local verification commands.
 
 ### Known limitations
 

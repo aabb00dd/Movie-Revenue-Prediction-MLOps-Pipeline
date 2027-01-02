@@ -1,6 +1,6 @@
 [project]
 name = "movie-revenue-prediction"
-version = "1.0.0"
+version = "1.0.1"
 description = "TMDB feature engineering, XGBoost training and FastAPI inference"
 requires-python = ">=3.12,<3.13"
 dependencies = [
